@@ -1438,17 +1438,30 @@
 
             <!-- Cognitive Game Mechanics Card (Shown for Game/Deductive Types) -->
             <div id="gameModeNoticeBox" style="display: none; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 12px; padding: 18px; margin-top: 18px;">
-              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                <span style="font-size: 20px;">🎮</span>
-                <strong style="color: #6d28d9; font-size: 14px;">Interactive Cognitive Game Engine Configured</strong>
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 20px;">🎮</span>
+                  <strong style="color: #6d28d9; font-size: 14px;">Interactive Cognitive Game Engine Selector</strong>
+                </div>
+                <span style="font-size: 11px; font-weight: 700; color: #5b21b6; background: #ede9fe; padding: 3px 10px; border-radius: 12px;">UNIVERSAL GAME ARENA</span>
               </div>
-              <p style="font-size: 13px; color: #4b5563; line-height: 1.5; margin: 0 0 10px;">
+
+              <div class="form-field-group" style="margin-bottom: 12px;">
+                <label style="color: #4c1d95;">Choose Cognitive Game Driver</label>
+                <select id="aiConfigGameDriver" class="form-field-input" onchange="onGameDriverSelectChange()" style="background: #ffffff; border-color: #c4b5fd; font-weight: 600;">
+                  <option value="latin_square">🧩 Deductive Sudoku Latin Square (Capgemini Pattern — 3x3 → 5x5)</option>
+                  <option value="switch_challenge">🔀 Switch Transformation Challenge (Deloitte / Capgemini Permutation)</option>
+                  <option value="numerical_deduction">🔢 Mental Operator Deduction (Speed Math Logic: +, −, ×, ÷)</option>
+                </select>
+              </div>
+
+              <p id="gameDriverDescText" style="font-size: 13px; color: #4b5563; line-height: 1.5; margin: 0 0 10px;">
                 This assessment will run on the <strong>Capgemini Latin Square Deductive Puzzle Engine</strong>. Students interact directly with a Sudoku-style symbol matrix (Circle, Diamond, Triangle, Square, Star), deducing missing cells under adaptive 3x3 → 5x5 dynamic scaling.
               </p>
               <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #5b21b6; font-weight: 600;">
-                <span>✓ Adaptive Tier Scaling (3x3 → 5x5)</span>
+                <span>✓ Adaptive Tier Scaling</span>
                 <span>✓ Real-time Audio Synthesizer</span>
-                <span>✓ Streak Multiplier (+10 pts × Tier)</span>
+                <span>✓ Streak Multiplier</span>
                 <span>✓ AI Proctor Shield Active</span>
               </div>
             </div>
@@ -2624,6 +2637,15 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const btnGen = document.getElementById('btnRunAiGen');
 
       if (isGame) {
+        const driverEl = document.getElementById('aiConfigGameDriver');
+        if (driverEl) {
+          if (typeKey === "deductive" && driverEl.value === "latin_square") {
+            driverEl.value = "switch_challenge";
+          } else if (typeKey === "game" && driverEl.value === "switch_challenge") {
+            driverEl.value = "latin_square";
+          }
+          onGameDriverSelectChange();
+        }
         document.getElementById('aiConfigDuration').value = "2";
         if (document.getElementById('aiConfigQCount')) document.getElementById('aiConfigQCount').value = "10";
         if (geminiBox) geminiBox.style.display = 'none';
@@ -2640,6 +2662,21 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
         if (markingGrp) markingGrp.style.display = 'block';
         if (btnGen) btnGen.innerHTML = `<span>⚡ Run AI Question Generator →</span>`;
       }
+    }
+
+    function onGameDriverSelectChange() {
+      const driverEl = document.getElementById('aiConfigGameDriver');
+      const descEl = document.getElementById('gameDriverDescText');
+      if (!driverEl) return;
+      const driver = driverEl.value || 'latin_square';
+      draftExamState.gameDriver = driver;
+
+      const descriptions = {
+        latin_square: 'This assessment will run on the <strong>Capgemini Latin Square Deductive Puzzle Engine</strong>. Students interact directly with a Sudoku-style symbol matrix (Circle, Diamond, Triangle, Square, Star), deducing missing cells under adaptive 3x3 → 5x5 dynamic scaling.',
+        switch_challenge: 'This assessment will run on the <strong>Deloitte / Capgemini Switch Transformation Engine</strong>. Students decipher the 4-digit permutation switch code (e.g., <code>2 4 1 3</code>) that transforms the Input Sequence into the Target Output Sequence.',
+        numerical_deduction: 'This assessment will run on the <strong>Mental Operator Deduction Engine</strong>. Students rapidly identify the missing mathematical operator (<code>+</code>, <code>−</code>, <code>×</code>, <code>÷</code>) that satisfies each equation under a live countdown.'
+      };
+      if (descEl) descEl.innerHTML = descriptions[driver] || descriptions.latin_square;
     }
 
     function goToCreatorStep(stepNum) {
@@ -2674,22 +2711,49 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
       const isGame = (draftExamState.type === "game" || draftExamState.type === "deductive");
       if (isGame) {
+        const driverEl = document.getElementById('aiConfigGameDriver');
+        draftExamState.gameDriver = (driverEl && driverEl.value) ? driverEl.value : 'latin_square';
+
+        const driverMeta = {
+          latin_square: {
+            topic: "Latin Square Deductive Logic",
+            question: "Interactive Deductive Sudoku Matrix: Determine the missing symbol based on row & column uniqueness constraints.",
+            options: ["Circle (Green)", "Diamond (Blue)", "Triangle (Yellow)", "Square (Pink)"],
+            solution: "Latin square uniqueness rule dictates that each symbol appears exactly once in each row and column.",
+            marks: 10.0
+          },
+          switch_challenge: {
+            topic: "Switch Transformation Challenge",
+            question: "Interactive Permutation Switch: Identify the 4-digit switch operator code that transforms the Input Sequence into Target Output.",
+            options: ["2 4 1 3", "3 1 4 2", "4 2 1 3", "1 4 2 3"],
+            solution: "Each digit in the switch code maps the symbol at that 1-based input index to the output position.",
+            marks: 15.0
+          },
+          numerical_deduction: {
+            topic: "Mental Operator Deduction",
+            question: "Rapid Speed Math Logic: Identify the missing arithmetic operator (+, −, ×, ÷) that satisfies the equation.",
+            options: ["+", "−", "×", "÷"],
+            solution: "Evaluate the operands against the target result within the rapid countdown.",
+            marks: 10.0
+          }
+        }[draftExamState.gameDriver] || {};
+
         draftExamState.questions = [
           {
             id: 1,
-            topic: "Latin Square Deductive Logic",
+            topic: driverMeta.topic || "Cognitive Game Logic",
             section: "Cognitive",
             difficulty: draftExamState.difficulty,
-            question: "Interactive Deductive Sudoku Matrix: Determine the missing symbol based on row & column uniqueness constraints.",
-            options: ["Circle (Green)", "Diamond (Blue)", "Triangle (Yellow)", "Square (Pink)"],
+            question: driverMeta.question,
+            options: driverMeta.options,
             correct: 0,
-            solution: "Latin square uniqueness rule dictates that each symbol appears exactly once in each row and column.",
-            marks: 10.0
+            solution: driverMeta.solution,
+            marks: driverMeta.marks || 10.0
           }
         ];
         renderAiGeneratedQuestionsCards();
         goToCreatorStep(3);
-        showToast("Cognitive Game Matrix Engine configured successfully!", "🎮");
+        showToast("Cognitive Game Arena Engine configured successfully!", "🎮");
         return;
       }
 
@@ -2736,6 +2800,47 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
       const isGame = (draftExamState.type === "game" || draftExamState.type === "deductive");
       if (isGame) {
+        const driver = draftExamState.gameDriver || 'latin_square';
+        if (driver === 'switch_challenge') {
+          container.innerHTML = `
+            <div style="background: #ffffff; border: 2px solid #8b5cf6; border-radius: 12px; padding: 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 22px;">🔀</span>
+                  <strong style="color: #6d28d9; font-size: 15px;">Switch Transformation Challenge Engine</strong>
+                </div>
+                <span style="background: #ede9fe; color: #6d28d9; font-weight: 700; font-size: 11px; padding: 4px 10px; border-radius: 20px;">DELOITTE / CAPGEMINI PATTERN</span>
+              </div>
+              <p style="font-size: 13px; color: #475569; line-height: 1.6; margin: 0 0 14px;">
+                Students deduce the 4-digit permutation switch code transforming an ordered 4-symbol Input Sequence into the Target Output Sequence.
+              </p>
+              <div style="background: #eff6ff; border-left: 3px solid #2563eb; padding: 10px 14px; border-radius: 4px; font-size: 12px; color: #1e3a8a;">
+                <strong>Real-Time Mechanics:</strong> Base <code>+15 pts × current tier</code> per correct permutation code, with live audio feedback and streak multiplier.
+              </div>
+            </div>
+          `;
+          return;
+        }
+        if (driver === 'numerical_deduction') {
+          container.innerHTML = `
+            <div style="background: #ffffff; border: 2px solid #8b5cf6; border-radius: 12px; padding: 20px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 22px;">🔢</span>
+                  <strong style="color: #6d28d9; font-size: 15px;">Mental Operator Deduction Engine</strong>
+                </div>
+                <span style="background: #ede9fe; color: #6d28d9; font-weight: 700; font-size: 11px; padding: 4px 10px; border-radius: 20px;">SPEED MATH LOGIC</span>
+              </div>
+              <p style="font-size: 13px; color: #475569; line-height: 1.6; margin: 0 0 14px;">
+                Students solve rapid equality equations (e.g., <code>12 [ ? ] 4 = 48</code>) by selecting the exact missing operator (<code>+</code>, <code>−</code>, <code>×</code>, <code>÷</code>) before the timer expires.
+              </p>
+              <div style="background: #eff6ff; border-left: 3px solid #2563eb; padding: 10px 14px; border-radius: 4px; font-size: 12px; color: #1e3a8a;">
+                <strong>Real-Time Mechanics:</strong> Base <code>+10 pts × current tier</code> per solved equation with continuous speed generation.
+              </div>
+            </div>
+          `;
+          return;
+        }
         container.innerHTML = `
           <div style="background: #ffffff; border: 2px solid #8b5cf6; border-radius: 12px; padding: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -2865,8 +2970,61 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const isGame = (draftExamState.type === "game" || draftExamState.type === "deductive");
 
       if (isGame) {
-        document.getElementById('prevMeta').innerText = `Interactive Latin Square Matrix • ${draftExamState.duration} Mins Speed Test • Capgemini Game Pattern`;
+        const driver = draftExamState.gameDriver || 'latin_square';
         document.getElementById('prevTimer').innerText = `${draftExamState.duration}:00`;
+
+        if (driver === 'switch_challenge') {
+          document.getElementById('prevMeta').innerText = `Switch Transformation Challenge • ${draftExamState.duration} Mins Speed Test • Deloitte / Capgemini Pattern`;
+          document.getElementById('prevQuestionCard').innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; padding: 16px;">
+              <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Input Sequence</div>
+              <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                <div style="width: 44px; height: 44px; border: 2px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #10b981; font-size: 18px;">●</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #0284c7; font-size: 18px;">◆</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #ca8a04; font-size: 18px;">▲</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #db2777; font-size: 18px;">■</div>
+              </div>
+              <div style="background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 8px; padding: 6px 18px; font-family: 'JetBrains Mono', monospace; font-weight: 800; color: #1d4ed8; margin-bottom: 10px;">[ ?  ?  ?  ? ]</div>
+              <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Target Output Sequence</div>
+              <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <div style="width: 44px; height: 44px; border: 2px solid #10b981; background: #ecfdf5; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #0284c7; font-size: 18px;">◆</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #10b981; background: #ecfdf5; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #db2777; font-size: 18px;">■</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #10b981; background: #ecfdf5; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #10b981; font-size: 18px;">●</div>
+                <div style="width: 44px; height: 44px; border: 2px solid #10b981; background: #ecfdf5; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #ca8a04; font-size: 18px;">▲</div>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn-action-audit" style="font-family: monospace; font-weight: 800;">2 4 1 3</button>
+                <button type="button" class="btn-action-audit" style="font-family: monospace; font-weight: 800;">3 1 4 2</button>
+                <button type="button" class="btn-action-audit" style="font-family: monospace; font-weight: 800;">4 2 1 3</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (driver === 'numerical_deduction') {
+          document.getElementById('prevMeta').innerText = `Mental Operator Deduction • ${draftExamState.duration} Mins Speed Test • Quantitative Speed Logic`;
+          document.getElementById('prevQuestionCard').innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; padding: 20px;">
+              <div style="display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; margin-bottom: 16px;">
+                <span style="background: #f1f5f9; padding: 8px 14px; border-radius: 8px;">12</span>
+                <span style="background: #eff6ff; border: 2px solid #2563eb; color: #2563eb; padding: 8px 14px; border-radius: 8px;">?</span>
+                <span style="background: #f1f5f9; padding: 8px 14px; border-radius: 8px;">4</span>
+                <span>=</span>
+                <span style="background: #ecfdf5; border: 2px solid #10b981; color: #059669; padding: 8px 14px; border-radius: 8px;">48</span>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn-action-audit" style="font-size: 18px; font-weight: 800; min-width: 44px;">+</button>
+                <button type="button" class="btn-action-audit" style="font-size: 18px; font-weight: 800; min-width: 44px;">−</button>
+                <button type="button" class="btn-action-audit" style="font-size: 18px; font-weight: 800; min-width: 44px;">×</button>
+                <button type="button" class="btn-action-audit" style="font-size: 18px; font-weight: 800; min-width: 44px;">÷</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        document.getElementById('prevMeta').innerText = `Interactive Latin Square Matrix • ${draftExamState.duration} Mins Speed Test • Capgemini Game Pattern`;
 
         document.getElementById('prevQuestionCard').innerHTML = `
           <div style="display: flex; flex-direction: column; align-items: center; padding: 16px;">
@@ -2922,10 +3080,12 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
     function publishCreatedExam() {
       const uniqueId = `EXAM-AVN-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+      const isGame = (draftExamState.type === "game" || draftExamState.type === "deductive");
       const newExam = {
         id: uniqueId,
         title: draftExamState.title,
         type: draftExamState.type,
+        gameDriver: isGame ? (draftExamState.gameDriver || 'latin_square') : undefined,
         category: draftExamState.category,
         description: `Autonomous assessment created via AI Examination Platform.`,
         durationMinutes: draftExamState.duration,

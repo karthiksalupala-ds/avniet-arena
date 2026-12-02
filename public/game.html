@@ -416,7 +416,7 @@
             btn.innerHTML = c.glyph.svg;
           } else {
             btn.innerText = c.label || c.key;
-            btn.style.cssText = "font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 14px; color: #1e3a8a;";
+            btn.style.cssText = "width: auto; min-width: 58px; padding: 0 16px; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 15px; color: #1e3a8a;";
           }
           btn.onclick = () => GameEngine.submitChoice(c.key);
           palette.appendChild(btn);
@@ -445,7 +445,34 @@
             if (d && d.exam) loadedExam = d.exam;
           } catch(e) {}
         }
-        if (loadedExam) {
+        const urlDriver = params.get('driver');
+      if (urlDriver && !loadedExam) {
+        loadedExam = { gameDriver: urlDriver };
+      }
+
+      const activeDriverId = (loadedExam && loadedExam.gameDriver) ? loadedExam.gameDriver : (urlDriver || 'latin_square');
+      const driverObj = (typeof GameEngine !== 'undefined') ? GameEngine.getDriver(activeDriverId) : null;
+      if (driverObj && typeof driverObj.getMetadata === 'function') {
+        const meta = driverObj.getMetadata();
+        if (!loadedExam || !loadedExam.title) {
+          const titleDisp = document.getElementById('gameTitleDisplay');
+          if (titleDisp) titleDisp.innerText = meta.name;
+          const subBar = document.getElementById('gameHeaderSubBar');
+          if (subBar) subBar.innerText = `${meta.name.toUpperCase()} — ${meta.category.toUpperCase()}`;
+          const catDisp = document.getElementById('gameCategoryDisplay');
+          if (catDisp) catDisp.innerText = meta.description;
+          const recCat = document.getElementById('receiptExamType');
+          if (recCat) recCat.innerText = `${meta.name} (${meta.category})`;
+        }
+        const instrList = document.querySelector('.instructions-list');
+        if (instrList && Array.isArray(meta.rules)) {
+          instrList.innerHTML = meta.rules.map(r => `<li>${r}</li>`).join('') +
+            `<li><strong>Timer:</strong> Assessment duration is <span id="gameInstructionTimer">${(loadedExam && loadedExam.durationMinutes) ? `${loadedExam.durationMinutes} minutes (${loadedExam.durationMinutes * 60}s)` : `${driverObj.defaultDuration || 90} seconds`}</span>. Higher streaks boost your tier and score!</li>` +
+            `<li><strong>AI Anti-Cheating:</strong> Switching browser tabs or minimizing the window will trigger malpractice alerts.</li>`;
+        }
+      }
+
+      if (loadedExam) {
           if (loadedExam.title) {
             document.title = `AVNIET — ${loadedExam.title}`;
             const subBar = document.getElementById('gameHeaderSubBar');
