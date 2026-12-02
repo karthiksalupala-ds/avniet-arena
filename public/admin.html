@@ -1446,13 +1446,45 @@
                 <span style="font-size: 11px; font-weight: 700; color: #5b21b6; background: #ede9fe; padding: 3px 10px; border-radius: 12px;">UNIVERSAL GAME ARENA</span>
               </div>
 
-              <div class="form-field-group" style="margin-bottom: 12px;">
-                <label style="color: #4c1d95;">Choose Cognitive Game Driver</label>
-                <select id="aiConfigGameDriver" class="form-field-input" onchange="onGameDriverSelectChange()" style="background: #ffffff; border-color: #c4b5fd; font-weight: 600;">
-                  <option value="latin_square">🧩 Deductive Sudoku Latin Square (Capgemini Pattern — 3x3 → 5x5)</option>
-                  <option value="switch_challenge">🔀 Switch Transformation Challenge (Deloitte / Capgemini Permutation)</option>
-                  <option value="numerical_deduction">🔢 Mental Operator Deduction (Speed Math Logic: +, −, ×, ÷)</option>
-                </select>
+              <div class="form-row-grid" style="margin-bottom: 12px;">
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Choose Cognitive Game Driver</label>
+                  <select id="aiConfigGameDriver" class="form-field-input" onchange="onGameDriverSelectChange()" style="background: #ffffff; border-color: #c4b5fd; font-weight: 600;">
+                    <option value="latin_square">🧩 Deductive Sudoku Latin Square (Capgemini Pattern — 3x3 → 5x5)</option>
+                    <option value="switch_challenge">🔀 Switch Transformation Challenge (Deloitte / Capgemini Permutation)</option>
+                    <option value="numerical_deduction">🔢 Mental Operator Deduction (Speed Math Logic: +, −, ×, ÷)</option>
+                  </select>
+                </div>
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Assessment Mode</label>
+                  <select id="aiConfigGameMode" class="form-field-input" style="background: #ffffff; border-color: #c4b5fd; font-weight: 600;">
+                    <option value="adaptive" selected>Adaptive (Auto-scales Easy ↔ Medium ↔ Hard)</option>
+                    <option value="fixed">Fixed (Constant blueprint difficulty)</option>
+                  </select>
+                </div>
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Starting Difficulty</label>
+                  <select id="aiConfigGameStartDiff" class="form-field-input" style="background: #ffffff; border-color: #c4b5fd; font-weight: 600;">
+                    <option value="Easy" selected>Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-grid" style="margin-bottom: 12px;">
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Max Questions</label>
+                  <input type="number" id="aiConfigGameMaxQ" class="form-field-input" value="20" min="3" max="60" style="background: #ffffff; border-color: #c4b5fd;">
+                </div>
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Up Threshold (Consecutive Correct)</label>
+                  <input type="number" id="aiConfigGameUpThresh" class="form-field-input" value="2" min="1" max="5" style="background: #ffffff; border-color: #c4b5fd;">
+                </div>
+                <div class="form-field-group">
+                  <label style="color: #4c1d95;">Down Threshold (Consecutive Wrong)</label>
+                  <input type="number" id="aiConfigGameDownThresh" class="form-field-input" value="2" min="1" max="5" style="background: #ffffff; border-color: #c4b5fd;">
+                </div>
               </div>
 
               <p id="gameDriverDescText" style="font-size: 13px; color: #4b5563; line-height: 1.5; margin: 0 0 10px;">
@@ -3086,6 +3118,17 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
         title: draftExamState.title,
         type: draftExamState.type,
         gameDriver: isGame ? (draftExamState.gameDriver || 'latin_square') : undefined,
+        gameConfig: isGame ? {
+          gameId: draftExamState.gameDriver || 'latin_square',
+          mode: document.getElementById('aiConfigGameMode')?.value || 'adaptive',
+          startingDifficulty: document.getElementById('aiConfigGameStartDiff')?.value || 'Easy',
+          minDifficulty: 'Easy',
+          maxDifficulty: 'Hard',
+          maxQuestions: parseInt(document.getElementById('aiConfigGameMaxQ')?.value || '20', 10),
+          consecutiveCorrectThreshold: parseInt(document.getElementById('aiConfigGameUpThresh')?.value || '2', 10),
+          consecutiveWrongThreshold: parseInt(document.getElementById('aiConfigGameDownThresh')?.value || '2', 10),
+          durationSeconds: (draftExamState.duration || 2) * 60
+        } : undefined,
         category: draftExamState.category,
         description: `Autonomous assessment created via AI Examination Platform.`,
         durationMinutes: draftExamState.duration,

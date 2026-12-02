@@ -229,10 +229,13 @@
             <span class="hud-val" id="scoreVal" style="color: #10b981;">0</span>
           </div>
           <div class="hud-stat">
-            <span class="hud-label">Tier / Grid</span>
-            <span class="hud-val" id="gridDimLabel">3x3</span>
+            <span class="hud-label">Difficulty</span>
+            <span class="hud-val" id="gridDimLabel">Easy</span>
           </div>
+          <button type="button" id="audioMuteBtn" onclick="toggleGameAudio()" title="Mute / Unmute Audio" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; color: #0f172a;">🔊 Sound On</button>
         </div>
+
+        <div id="gameFeedbackBanner" style="min-height: 22px; font-size: 12px; font-weight: 700; text-align: center; margin-bottom: 6px;"></div>
 
         <div class="timer-bar-container">
           <div class="timer-beam" id="timerBeam"></div>
@@ -342,7 +345,15 @@
       document.getElementById('gameBranchText').innerText = bDept;
     }
 
-    function launchGameAssessment() {
+    let isAudioMuted = false;
+    function toggleGameAudio() {
+      isAudioMuted = !isAudioMuted;
+      GameEngine.audio.setMuted(isAudioMuted);
+      const btn = document.getElementById('audioMuteBtn');
+      if (btn) btn.innerText = isAudioMuted ? '🔇 Muted' : '🔊 Sound On';
+    }
+
+    async function launchGameAssessment() {
       const rollInput = document.getElementById('studentGameRollInput').value.trim().toUpperCase();
       if (!rollInput || rollInput.length < 5) {
         alert("Please enter a valid AVNIET Hall Ticket Number");
@@ -355,11 +366,6 @@
 
       document.getElementById('hudRollText').innerText = activeStudent.roll;
 
-      // Switch screens
-      document.getElementById('gameScreenEntry').classList.remove('active');
-      document.getElementById('gameScreenArena').classList.add('active');
-
-      // Initialize and Start Universal Game Engine
       GameEngine.initSession({
         exam: loadedExam,
         student: activeStudent
@@ -368,18 +374,24 @@
       GameEngine.onStateChange(renderEngineState);
 
       GameEngine.onFinish(receipt => {
-        document.getElementById('receiptRoll').innerText = receipt.roll;
-        document.getElementById('receiptDept').innerText = `Batch ${receipt.batch} • ${receipt.branch}`;
-        document.getElementById('receiptTimestamp').innerText = new Date(receipt.timestamp).toLocaleTimeString();
-        document.getElementById('receiptScore').innerText = `${receipt.score} points (${receipt.totalSolved} solved)`;
-        document.getElementById('receiptStatus').innerText = receipt.status;
-        document.getElementById('receiptTrust').innerText = receipt.trustScore;
+        document.getElementById('receiptRoll').innerText = receipt.roll || activeStudent.roll;
+        document.getElementById('receiptDept').innerText = `Batch ${receipt.batch || activeStudent.batch} • ${receipt.branch || activeStudent.branch}`;
+        document.getElementById('receiptTimestamp').innerText = new Date(receipt.completedAt || Date.now()).toLocaleTimeString();
+        document.getElementById('receiptScore').innerText = `${receipt.score || 0} pts (${receipt.rawCorrect || 0}/${receipt.totalAttempts || 0} • ${receipt.accuracy || '0%'} • Peak: ${receipt.highestDifficultyAchieved || 'Easy'})`;
+        document.getElementById('receiptStatus').innerText = receipt.status || 'VERIFIED';
+        document.getElementById('receiptTrust').innerText = receipt.trustScore || '100%';
 
         document.getElementById('gameScreenArena').classList.remove('active');
         document.getElementById('gameScreenReceipt').classList.add('active');
       });
 
-      GameEngine.start();
+      try {
+        await GameEngine.start();
+        document.getElementById('gameScreenEntry').classList.remove('active');
+        document.getElementById('gameScreenArena').classList.add('active');
+      } catch (err) {
+        alert(err.message || "Unable to launch assessment session.");
+      }
     }
 
     function renderEngineState(state) {
@@ -389,9 +401,17 @@
 
       const gridLabel = document.getElementById('gridDimLabel');
       if (gridLabel) {
-        gridLabel.innerText = state.currentPuzzle && state.currentPuzzle.gridSize 
-          ? `${state.currentPuzzle.gridSize}x${state.currentPuzzle.gridSize}` 
-          : `Tier ${state.tier}`;
+        gridLabel.innerText = state.currentPuzzle && state.currentPuzzle.gridSize
+          ? `${state.currentDifficulty} (${state.currentPuzzle.gridSize}x${state.currentPuzzle.gridSize})`
+          : `${state.currentDifficulty}`;
+      }
+
+      const fb = document.getElementById('gameFeedbackBanner');
+      if (fb && state.lastFeedback) {
+        fb.style.color = state.lastFeedback.isCorrect ? '#059669' : '#dc2626';
+        fb.innerText = state.lastFeedback.isCorrect
+          ? `✓ Recorded (+${state.lastFeedback.pointsDelta} pts)${state.lastFeedback.transitioned ? ` • Level → ${state.lastFeedback.newDifficulty}` : ''}`
+          : `✕ Recorded${state.lastFeedback.transitioned ? ` • Level → ${state.lastFeedback.newDifficulty}` : ''}`;
       }
 
       if (state.currentPuzzle) {
@@ -402,9 +422,10 @@
     function renderPuzzle(puzzle) {
       const container = document.getElementById('matrixGrid');
       const palette = document.getElementById('paletteRow');
+      const driver = GameEngine.getDriver(puzzle.gameId || GameEngine.gameId);
 
-      if (GameEngine.currentDriver && typeof GameEngine.currentDriver.renderPuzzleHtml === 'function') {
-        container.innerHTML = GameEngine.currentDriver.renderPuzzleHtml(puzzle);
+      if (driver && typeof driver.renderPuzzleHtml === 'function') {
+        container.innerHTML = driver.renderPuzzleHtml(puzzle);
       }
 
       palette.innerHTML = '';
@@ -412,8 +433,12 @@
         puzzle.choices.forEach(c => {
           const btn = document.createElement('div');
           btn.className = 'choice-symbol-btn';
-          if (c.glyph && c.glyph.svg) {
-            btn.innerHTML = c.glyph.svg;
+          const localGlyph = (c.glyph && c.glyph.svg)
+            ? c.glyph.svg
+            : (window.CognitiveDrivers && window.CognitiveDrivers.GLYPHS && window.CognitiveDrivers.GLYPHS[c.key] ? window.CognitiveDrivers.GLYPHS[c.key].svg : null);
+
+          if (localGlyph) {
+            btn.innerHTML = localGlyph;
           } else {
             btn.innerText = c.label || c.key;
             btn.style.cssText = "width: auto; min-width: 58px; padding: 0 16px; white-space: nowrap; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 15px; color: #1e3a8a;";

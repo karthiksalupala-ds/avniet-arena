@@ -41,6 +41,12 @@
       label: 'Star',
       color: '#7c3aed',
       svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2"><polygon points="12,2 15,9 22,9 17,14 19,21 12,17 5,21 7,14 2,9 9,9" fill="rgba(124,58,237,0.15)"/></svg>`
+    },
+    hex: {
+      key: 'hex',
+      label: 'Hexagon',
+      color: '#0ea5e9',
+      svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2.2"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="rgba(14,165,233,0.15)"/></svg>`
     }
   };
 
@@ -304,6 +310,19 @@
     },
 
     renderPuzzleHtml(puzzle) {
+      if (puzzle.expressionTemplate !== undefined) {
+        const exprHtml = String(puzzle.expressionTemplate).replace(
+          '?',
+          `<span style="background: #eff6ff; border: 2px solid #2563eb; color: #2563eb; padding: 6px 14px; border-radius: 8px; box-shadow: 0 0 0 3px rgba(37,99,235,0.2);">?</span>`
+        );
+        return `
+          <div style="display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 24px 0; font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #0f172a;">
+            <span style="background: #f1f5f9; padding: 10px 16px; border-radius: 8px;">${exprHtml}</span>
+            <span>=</span>
+            <span style="background: #ecfdf5; border: 2px solid #10b981; color: #059669; padding: 10px 16px; border-radius: 8px;">${puzzle.targetResult}</span>
+          </div>
+        `;
+      }
       return `
         <div style="display: flex; align-items: center; justify-content: center; gap: 14px; margin: 24px 0; font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 800; color: #0f172a;">
           <span style="background: #f1f5f9; padding: 10px 18px; border-radius: 8px;">${puzzle.a}</span>

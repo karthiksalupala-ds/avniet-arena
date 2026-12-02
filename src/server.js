@@ -9,6 +9,8 @@ const cors = require('cors');
 const path = require('path');
 const Storage = require('./storage');
 const { AiGateway, detectProvider, PROVIDER_CONFIGS } = require('./aiGateway');
+const { registry: cognitiveRegistry } = require('./cognitive');
+const { GameSessionManager } = require('./cognitive/sessionManager');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -530,6 +532,88 @@ app.post('/api/proctor/telemetry', (req, res) => {
     });
   }
   res.json({ success: true, logged: true });
+});
+
+// 6.5 Cognitive Assessment Engine APIs (Server-Side Validation & Adaptive Sessions)
+app.get('/api/cognitive/games', (req, res) => {
+  const includeDisabled = req.query.all === 'true';
+  res.json({ success: true, games: cognitiveRegistry.list(includeDisabled) });
+});
+
+app.patch('/api/cognitive/games/:id/toggle', requireAdminAuth, (req, res) => {
+  const updated = cognitiveRegistry.setEnabled(req.params.id, req.body.enabled);
+  if (!updated) return res.status(404).json({ error: 'Cognitive game not found.' });
+  res.json({ success: true, gameId: updated.id, enabled: updated.enabled });
+});
+
+app.post('/api/game/session/start', (req, res) => {
+  const { examId, student, gameId } = req.body;
+  const exam = examId ? Storage.getExamById(examId) : null;
+  if (examId && !exam) {
+    return res.status(404).json({ error: `Examination '${examId}' not found.` });
+  }
+
+  const outcome = GameSessionManager.startOrResumeSession({
+    exam,
+    student,
+    requestedGameId: gameId
+  });
+
+  if (outcome.error) {
+    return res.status(outcome.status || 400).json(outcome);
+  }
+  res.json({ success: true, ...outcome });
+});
+
+app.post('/api/game/session/:sessionId/answer', (req, res) => {
+  const { questionId, answer } = req.body;
+  const outcome = GameSessionManager.submitAnswer({
+    sessionId: req.params.sessionId,
+    questionId,
+    answer
+  });
+  if (outcome.error) {
+    return res.status(outcome.status || 400).json(outcome);
+  }
+  res.json({ success: true, ...outcome });
+});
+
+app.post('/api/game/session/:sessionId/risk-signal', (req, res) => {
+  const outcome = GameSessionManager.recordRiskSignal({
+    sessionId: req.params.sessionId,
+    signalType: req.body.signalType,
+    detail: req.body.detail
+  });
+  if (outcome.error) {
+    return res.status(outcome.status || 400).json(outcome);
+  }
+  res.json(outcome);
+});
+
+app.post('/api/game/session/:sessionId/complete', (req, res) => {
+  const outcome = GameSessionManager.completeSession(req.params.sessionId, (result) => {
+    Storage.addSubmission({
+      roll: result.roll,
+      branch: result.branch,
+      batch: result.batch,
+      score: result.score,
+      accuracy: result.accuracy,
+      time: result.timeSpent,
+      trust: result.trustScore,
+      tabs: result.riskSignalsCount,
+      status: result.status,
+      examId: result.examId
+    });
+  });
+
+  if (outcome.error) {
+    return res.status(outcome.status || 400).json(outcome);
+  }
+  res.json({ success: true, ...outcome });
+});
+
+app.get('/api/cognitive/analytics/:roll', requireAdminAuth, (req, res) => {
+  res.json({ success: true, ...GameSessionManager.getCandidateAnalytics(req.params.roll) });
 });
 
 // 7. Admin Metrics & Live Analytics

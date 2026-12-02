@@ -1,16 +1,14 @@
 /**
  * ==============================================================
- * AVNIET ARENA — MODULAR COGNITIVE GAME ENGINE
- * Universal Game Lifecycle, Audio Synthesis, Anti-Cheat & Telemetry
+ * AVNIET ARENA — COGNITIVE GAME CLIENT CONTROLLER
+ * Server-validated puzzle lifecycle, session recovery, audio
+ * synthesis with mute control, and non-punitive risk telemetry.
  * ==============================================================
  */
 
 (function(global) {
   'use strict';
 
-  // -------------------------------------------------------------
-  // AUDIO SYNTHESIS SUBSYSTEM (Web Audio API)
-  // -------------------------------------------------------------
   class AudioEngine {
     constructor() {
       this.ctx = null;
@@ -29,7 +27,12 @@
       }
     }
 
-    playTone(freq, type = 'sine', duration = 0.12, vol = 0.18) {
+    setMuted(muted) {
+      this.enabled = !muted;
+      return this.enabled;
+    }
+
+    playTone(freq, type = 'sine', duration = 0.12, vol = 0.16) {
       if (!this.enabled) return;
       try {
         this.init();
@@ -44,62 +47,56 @@
         gain.connect(this.ctx.destination);
         osc.start();
         osc.stop(this.ctx.currentTime + duration);
-      } catch (e) {
-        // Fallback for browsers with strict audio autoplay
-      }
+      } catch (e) {}
     }
 
     playCorrect() {
-      this.playTone(523.25, 'sine', 0.08); // C5
-      setTimeout(() => this.playTone(659.25, 'sine', 0.14), 70); // E5
+      this.playTone(523.25, 'sine', 0.08);
+      setTimeout(() => this.playTone(659.25, 'sine', 0.14), 70);
     }
 
     playWrong() {
-      this.playTone(220.00, 'triangle', 0.18, 0.22); // A3 Low buzz
-      setTimeout(() => this.playTone(196.00, 'triangle', 0.20, 0.20), 80); // G3
+      this.playTone(220.0, 'triangle', 0.16, 0.18);
     }
 
     playTierUp() {
-      const notes = [440, 554.37, 659.25, 880];
-      notes.forEach((freq, idx) => {
-        setTimeout(() => this.playTone(freq, 'sine', 0.12), idx * 60);
+      [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+        setTimeout(() => this.playTone(freq, 'sine', 0.11), idx * 55);
       });
     }
 
     playTick() {
-      this.playTone(880, 'sine', 0.02, 0.05);
+      this.playTone(880, 'sine', 0.02, 0.04);
     }
   }
 
-  // -------------------------------------------------------------
-  // CORE UNIVERSAL GAME ENGINE
-  // -------------------------------------------------------------
-  class CognitiveGameEngine {
+  class CognitiveAssessmentClient {
     constructor() {
       this.audio = new AudioEngine();
       this.drivers = new Map();
-      this.currentDriver = null;
+      this.sessionId = null;
       this.exam = null;
       this.student = { roll: '', batch: '2028', branch: 'CSE' };
-      
+      this.gameId = 'latin_square';
+      this.mode = 'adaptive';
+      this.currentDifficulty = 'Easy';
       this.score = 0;
-      this.streak = 0;
-      this.tier = 1;
-      this.totalSolved = 0;
-      this.totalAttempts = 0;
+      this.accuracyPct = 0;
+      this.questionsAnswered = 0;
+      this.maxQuestions = 20;
       this.initialDuration = 90;
       this.remainingSeconds = 90;
       this.timerInterval = null;
       this.isRunning = false;
-      this.currentPuzzle = null;
+      this.isSubmitting = false;
+      this.currentQuestion = null;
+      this.lastFeedback = null;
       this.onStateChangeCallbacks = [];
+      this.onFinishCallback = null;
+      this._visibilityHandler = null;
     }
 
-    // Register a game driver plugin
     registerDriver(id, driver) {
-      if (!driver.name || typeof driver.generatePuzzle !== 'function') {
-        throw new Error(`Game driver ${id} does not implement the required driver contract.`);
-      }
       this.drivers.set(id, driver);
       return this;
     }
@@ -108,69 +105,48 @@
       return this.drivers.get(id);
     }
 
-    getAllDrivers() {
-      const list = [];
-      this.drivers.forEach((driver, id) => {
-        list.push({ id, ...driver.getMetadata() });
-      });
-      return list;
-    }
-
-    // Initialize an assessment session
     initSession({ exam, student, driverId = 'latin_square' }) {
       this.exam = exam || null;
-      this.student = student || { roll: '24xx1A0542', batch: '2028', branch: 'CSE' };
-      
-      // Resolve driver from exam type/category or fallback
-      let resolvedId = driverId;
-      if (exam) {
-        if (exam.gameDriver && this.drivers.has(exam.gameDriver)) {
-          resolvedId = exam.gameDriver;
-        } else if (exam.type === 'switch' || (exam.category && exam.category.toLowerCase().includes('switch'))) {
-          resolvedId = 'switch_challenge';
-        } else if (exam.type === 'memory' || (exam.category && exam.category.toLowerCase().includes('memory'))) {
-          resolvedId = 'spatial_memory';
-        } else {
-          resolvedId = 'latin_square';
-        }
-      }
-
-      this.currentDriver = this.drivers.get(resolvedId) || this.drivers.get('latin_square');
-      if (!this.currentDriver) {
-        throw new Error(`No compatible game driver found for id '${resolvedId}'`);
-      }
-
-      // Configure time duration
-      if (this.exam && this.exam.durationMinutes) {
-        this.initialDuration = Math.max(60, this.exam.durationMinutes * 60);
-      } else {
-        this.initialDuration = this.currentDriver.defaultDuration || 90;
-      }
-      this.remainingSeconds = this.initialDuration;
-
-      this.score = 0;
-      this.streak = 0;
-      this.tier = 1;
-      this.totalSolved = 0;
-      this.totalAttempts = 0;
-      this.isRunning = false;
-      clearInterval(this.timerInterval);
-
+      this.student = student || { roll: '', batch: '2028', branch: 'CSE' };
+      this.gameId = (exam && exam.gameDriver) ? exam.gameDriver : driverId;
       return this;
     }
 
-    // Start assessment
-    start() {
+    async start() {
       if (this.isRunning) return;
-      this.isRunning = true;
       this.audio.init();
 
-      if (typeof global.ProctorEngine !== 'undefined') {
-        global.ProctorEngine.startSession();
+      const res = await fetch('/api/game/session/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          examId: this.exam ? this.exam.id : null,
+          gameId: this.gameId,
+          student: this.student
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Unable to start cognitive assessment session.');
       }
 
+      const s = data.session;
+      this.sessionId = s.sessionId;
+      this.gameId = s.gameId;
+      this.mode = s.mode;
+      this.currentDifficulty = s.currentDifficulty;
+      this.initialDuration = s.durationSeconds;
+      this.remainingSeconds = s.remainingSeconds;
+      this.maxQuestions = s.maxQuestions;
+      this.questionsAnswered = s.questionsAnswered || 0;
+      this.score = s.scoreSummary ? s.scoreSummary.totalScore : 0;
+      this.accuracyPct = s.scoreSummary ? s.scoreSummary.accuracyPct : 0;
+      this.currentQuestion = s.currentQuestion;
+      this.isRunning = true;
+
+      this.attachRiskListeners();
       this.notifyState();
-      this.nextRound();
 
       clearInterval(this.timerInterval);
       this.timerInterval = setInterval(() => {
@@ -186,153 +162,130 @@
       }, 1000);
     }
 
-    // Generate next game round
-    nextRound() {
-      if (!this.isRunning || !this.currentDriver) return;
-      this.currentPuzzle = this.currentDriver.generatePuzzle(this.tier, this.totalSolved);
-      this.notifyState();
-    }
-
-    // Submit candidate choice
-    submitChoice(choice) {
-      if (!this.isRunning || !this.currentPuzzle) return;
-
-      this.totalAttempts++;
-      const isCorrect = this.currentDriver.evaluateAnswer(choice, this.currentPuzzle);
-
-      if (isCorrect) {
-        this.audio.playCorrect();
-        this.totalSolved++;
-        this.streak++;
-        const pointsAdded = (this.currentDriver.basePoints || 10) * this.tier;
-        this.score += pointsAdded;
-
-        // Adaptive Tier Escalation (every 2 consecutive clean solves)
-        if (this.streak > 0 && this.streak % 2 === 0) {
-          this.tier++;
-          this.audio.playTierUp();
+    attachRiskListeners() {
+      this.detachRiskListeners();
+      this._visibilityHandler = () => {
+        if (!this.isRunning || !this.sessionId) return;
+        if (document.hidden) {
+          // Record tab-switch strictly as a risk signal; never auto-disqualify
+          fetch(`/api/game/session/${encodeURIComponent(this.sessionId)}/risk-signal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              signalType: 'TAB_SWITCH',
+              detail: 'Candidate switched browser tab or minimized window'
+            })
+          }).catch(() => {});
         }
-      } else {
-        this.audio.playWrong();
-        this.streak = 0;
-      }
-
-      this.notifyState();
-      this.nextRound();
-    }
-
-    // Complete assessment and generate verifiable audit
-    finish() {
-      if (!this.isRunning) return;
-      this.isRunning = false;
-      clearInterval(this.timerInterval);
-
-      let audit = { trustScore: '100%', status: 'VERIFIED', tabSwitches: 0 };
-      if (typeof global.ProctorEngine !== 'undefined') {
-        audit = global.ProctorEngine.generateAuditReport();
-        global.ProctorEngine.stopSession();
-      }
-
-      const timeSpentSec = Math.max(1, this.initialDuration - this.remainingSeconds);
-      const minsSpent = Math.floor(timeSpentSec / 60);
-      const secsSpent = timeSpentSec % 60;
-      const formattedTime = `${minsSpent}m ${secsSpent}s`;
-      const examId = this.exam ? this.exam.id : 'EXAM-AVN-2026-GAME';
-      const accuracyPct = this.totalAttempts > 0 
-        ? `${Math.round((this.totalSolved / this.totalAttempts) * 100)}%` 
-        : '0%';
-
-      const receipt = {
-        roll: this.student.roll,
-        branch: this.student.branch,
-        batch: this.student.batch,
-        examId: examId,
-        examTitle: this.exam ? this.exam.title : (this.currentDriver.name || 'Cognitive Challenge'),
-        score: this.score,
-        totalSolved: this.totalSolved,
-        totalAttempts: this.totalAttempts,
-        accuracy: accuracyPct,
-        tierReached: this.tier,
-        timeSpent: formattedTime,
-        status: audit.status,
-        trustScore: audit.trustScore,
-        tabSwitches: audit.tabSwitches,
-        timestamp: new Date().toISOString()
       };
-
-      // Telemetry Sync
-      this.dispatchTelemetry(receipt, audit);
-
-      if (typeof this.onFinishCallback === 'function') {
-        this.onFinishCallback(receipt);
-      }
-
-      return receipt;
+      document.addEventListener('visibilitychange', this._visibilityHandler);
     }
 
-    // Sync results across LocalStorage, Express API, and Sheets
-    dispatchTelemetry(receipt, audit) {
-      if (typeof global.syncResultToGoogleSheets === 'function') {
-        global.currentStudent = this.student;
-        global.syncResultToGoogleSheets(this.score, receipt.accuracy, receipt.timeSpent, audit);
+    detachRiskListeners() {
+      if (this._visibilityHandler) {
+        document.removeEventListener('visibilitychange', this._visibilityHandler);
+        this._visibilityHandler = null;
       }
+    }
+
+    async submitChoice(choiceKey) {
+      if (!this.isRunning || !this.currentQuestion || !this.sessionId || this.isSubmitting) return;
+      this.isSubmitting = true;
 
       try {
-        let existing = JSON.parse(localStorage.getItem('avniet_live_submissions') || '[]');
-        existing.unshift(receipt);
-        localStorage.setItem('avniet_live_submissions', JSON.stringify(existing));
-      } catch (e) {}
-
-      try {
-        fetch('/api/submissions', {
+        const res = await fetch(`/api/game/session/${encodeURIComponent(this.sessionId)}/answer`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            roll: receipt.roll,
-            branch: receipt.branch,
-            batch: receipt.batch,
-            score: receipt.score,
-            accuracy: receipt.accuracy,
-            time: receipt.timeSpent,
-            trust: receipt.trustScore,
-            tabs: receipt.tabSwitches,
-            status: receipt.status,
-            examId: receipt.examId
+            questionId: this.currentQuestion.questionId,
+            answer: choiceKey
           })
-        }).catch(() => {});
-      } catch (e) {}
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Answer submission failed.');
+        }
+
+        if (data.isCorrect) {
+          if (data.transitioned) this.audio.playTierUp();
+          else this.audio.playCorrect();
+        } else {
+          this.audio.playWrong();
+        }
+
+        this.score = data.totalScore;
+        this.accuracyPct = data.accuracyPct;
+        this.currentDifficulty = data.currentDifficulty;
+        this.questionsAnswered = data.questionsAnswered;
+        this.remainingSeconds = data.remainingSeconds;
+        this.currentQuestion = data.nextQuestion;
+        this.lastFeedback = {
+          isCorrect: data.isCorrect,
+          pointsDelta: data.pointsDelta,
+          transitioned: data.transitioned,
+          newDifficulty: data.currentDifficulty
+        };
+
+        this.notifyState();
+
+        if (data.completed || !this.currentQuestion) {
+          await this.finish();
+        }
+      } finally {
+        this.isSubmitting = false;
+      }
+    }
+
+    async finish() {
+      if (!this.isRunning) return;
+      this.isRunning = false;
+      clearInterval(this.timerInterval);
+      this.detachRiskListeners();
+
+      if (!this.sessionId) return;
+
+      const res = await fetch(`/api/game/session/${encodeURIComponent(this.sessionId)}/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await res.json();
+      const result = data.result || {};
+
+      if (typeof this.onFinishCallback === 'function') {
+        this.onFinishCallback(result);
+      }
+      return result;
     }
 
     onStateChange(cb) {
       if (typeof cb === 'function') this.onStateChangeCallbacks.push(cb);
     }
 
-    notifyState() {
-      const state = {
-        isRunning: this.isRunning,
-        score: this.score,
-        streak: this.streak,
-        tier: this.tier,
-        totalSolved: this.totalSolved,
-        remainingSeconds: this.remainingSeconds,
-        initialDuration: this.initialDuration,
-        progressPercent: (this.remainingSeconds / this.initialDuration) * 100,
-        currentPuzzle: this.currentPuzzle,
-        driverName: this.currentDriver ? this.currentDriver.name : ''
-      };
-
-      this.onStateChangeCallbacks.forEach(cb => {
-        try { cb(state); } catch(e) {}
-      });
-    }
-
     onFinish(cb) {
       this.onFinishCallback = cb;
     }
+
+    notifyState() {
+      const state = {
+        isRunning: this.isRunning,
+        gameId: this.gameId,
+        mode: this.mode,
+        currentDifficulty: this.currentDifficulty,
+        score: this.score,
+        accuracyPct: this.accuracyPct,
+        questionsAnswered: this.questionsAnswered,
+        maxQuestions: this.maxQuestions,
+        remainingSeconds: this.remainingSeconds,
+        initialDuration: this.initialDuration,
+        progressPercent: this.initialDuration > 0 ? (this.remainingSeconds / this.initialDuration) * 100 : 0,
+        currentPuzzle: this.currentQuestion,
+        lastFeedback: this.lastFeedback
+      };
+      this.onStateChangeCallbacks.forEach(cb => {
+        try { cb(state); } catch (e) {}
+      });
+    }
   }
 
-  // Export singleton engine instance
-  const engineInstance = new CognitiveGameEngine();
-  global.GameEngine = engineInstance;
-
+  global.GameEngine = new CognitiveAssessmentClient();
 })(typeof window !== 'undefined' ? window : this);
