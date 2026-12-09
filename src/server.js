@@ -281,6 +281,14 @@ app.post('/api/ai/copilot', async (req, res) => {
       return accB - accA;
     });
 
+    if (clean.length === 0) {
+      return {
+        empty: true,
+        totalSubmissions: list.length,
+        message: "No verified non-disqualified submissions exist yet in the database. Report this honestly and NEVER invent or fabricate sample student names, roll numbers, or scores."
+      };
+    }
+
     return clean.slice(0, limit).map((s, idx) => ({
       rank: idx + 1,
       roll: s.roll,

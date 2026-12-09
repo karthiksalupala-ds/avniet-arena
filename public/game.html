@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AVNIET — Cognitive Deductive Logic Assessment</title>
   
   <!-- Fonts -->
@@ -385,7 +385,7 @@
       );
       color: #1e293b;
       font-family: 'JetBrains Mono', ui-monospace, monospace;
-      padding: 28px 20px 22px;
+      padding: 36px 20px 22px;
       border-radius: 0 0 8px 8px / 0 0 14px 14px;
       box-shadow:
         0 20px 32px -12px rgba(15, 23, 42, 0.28),
@@ -415,6 +415,12 @@
     @keyframes printSlideOut {
       0% { transform: perspective(680px) rotateX(12deg) translateY(-78%); opacity: 0.2; }
       100% { transform: perspective(680px) rotateX(4deg) translateY(0); opacity: 1; }
+    }
+    @media (max-width: 480px) {
+      .pos-paper-viewport {
+        width: 88%;
+        padding: 0 8px 30px;
+      }
     }
     .thermal-dash {
       border-top: 1.5px dashed #9ca3af;
@@ -668,6 +674,10 @@
           </div>
         </div>
 
+        <button type="button" onclick="window.print()" style="margin-top: 6px; padding: 10px 20px; border-radius: 10px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f2b5c; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);">
+          Save / Print Receipt
+        </button>
+
       </div>
     </section>
 
@@ -877,7 +887,9 @@
             if (d && d.exam) loadedExam = d.exam;
           } catch(e) {}
         }
-        const urlDriver = params.get('driver');
+      }
+
+      const urlDriver = params.get('driver');
       if (urlDriver && !loadedExam) {
         loadedExam = { gameDriver: urlDriver };
       }
@@ -922,7 +934,6 @@
             const instrTimer = document.getElementById('gameInstructionTimer');
             if (instrTimer) instrTimer.innerText = `${loadedExam.durationMinutes} minutes (${loadedExam.durationMinutes * 60}s)`;
           }
-        }
       }
     });
   </script>

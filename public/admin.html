@@ -1067,7 +1067,7 @@
     /* Toast Notification */
     .admin-toast-banner {
       position: fixed;
-      bottom: 24px;
+      bottom: 80px;
       right: 28px;
       background: #0f172a;
       color: #ffffff;
@@ -2068,7 +2068,7 @@
 
           <!-- EXAM BROADCAST TEMPLATES -->
           <h4 style="color: var(--brand-navy); margin: 24px 0 12px; font-size: 15px;">📢 Assessment Broadcast Templates</h4>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px;">
             <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <strong style="color: var(--brand-navy);">Aptitude & Placement Assessment Announcement</strong>
@@ -2111,7 +2111,7 @@ Your Placement Readiness Aptitude Assessment is now LIVE.
 Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
 🧩 *Format:* Interactive Game-based Deductive Logic Matrix
-⏱️ *Duration:* 2 Minutes
+⏱️ *Duration:* 90 Seconds
 🎯 *Objective:* Pattern deduction, logical speed & spatial accuracy
 🛡️ *Proctoring:* Active session monitoring
 
@@ -2649,20 +2649,30 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
         return;
       }
 
-      const sorted = [...candidateData].sort((a,b) => parseFloat(b.score || 0) - parseFloat(a.score || 0));
+      const cleanSorted = candidateData
+        .filter(c => !(c.status || '').includes('DISQUALIFIED'))
+        .sort((a, b) => parseFloat(b.score || 0) - parseFloat(a.score || 0));
+      const disqList = candidateData.filter(c => (c.status || '').includes('DISQUALIFIED'));
+      const sorted = [...cleanSorted, ...disqList];
+
       sorted.forEach((row, idx) => {
+        const isDisq = (row.status || '').includes('DISQUALIFIED');
+        const cleanRank = isDisq ? null : cleanSorted.indexOf(row) + 1;
+        const pct = isDisq ? 'Disqualified' : `${Math.max(0, Math.round(100 - ((cleanRank - 1) * (100 / Math.max(1, cleanSorted.length)))))}%ile`;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-weight: 800; font-family: 'JetBrains Mono', monospace;">#${idx + 1}</td>
+          <td style="font-weight: 800; font-family: 'JetBrains Mono', monospace;">${isDisq ? '—' : `#${cleanRank}`}</td>
           <td style="font-family: 'JetBrains Mono', monospace; font-weight: 700;">${row.roll}</td>
           <td><strong>${row.name || 'Candidate ' + (idx + 1)}</strong></td>
           <td>B.Tech ${row.branch || 'CSE'} (${row.batch || '2028'})</td>
-          <td style="font-family: 'JetBrains Mono', monospace; font-weight: 800; color: #10b981;">${row.score} pts</td>
-          <td style="font-family: 'JetBrains Mono', monospace;">${Math.round(100 - (idx * 5))}%ile</td>
+          <td style="font-family: 'JetBrains Mono', monospace; font-weight: 800; color: ${isDisq ? '#ef4444' : '#10b981'};">${row.score} pts</td>
+          <td style="font-family: 'JetBrains Mono', monospace;">${pct}</td>
           <td style="color: var(--text-muted);">${row.time || '--'}</td>
-          <td><span class="status-badge-pill ${(row.status || '').includes('DISQUALIFIED') ? 'disqualified' : 'verified'}">${row.status || 'VERIFIED'}</span></td>
+          <td><span class="status-badge-pill ${isDisq ? 'disqualified' : 'verified'}">${row.status || 'VERIFIED'}</span></td>
           <td>
-            <button onclick="generateCertificate('${row.roll}')" class="btn-action-audit" style="color: #2563eb;">📜 Certificate</button>
+            ${isDisq
+              ? '<span style="font-size: 11px; color: #94a3b8; font-weight: 600;">Blocked</span>'
+              : `<button onclick="generateCertificate('${row.roll}')" class="btn-action-audit" style="color: #2563eb;">📜 Certificate</button>`}
           </td>
         `;
         tbody.appendChild(tr);
@@ -2725,7 +2735,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
         std.status = "Registered";
         try { localStorage.setItem('avniet_admin_students', JSON.stringify(studentRoster)); } catch(e) {}
       }
-      showAdminToast(`Attempts reset for ${roll}. Retake permitted.`, "🔄");
+      showToast(`Attempts reset for ${roll}. Retake permitted.`, "🔄");
       renderStudentRosterTable();
     }
 

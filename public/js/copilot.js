@@ -550,7 +550,39 @@
 
     formatMarkdown(txt) {
       if (!txt) return '';
-      return txt
+      const lines = String(txt).split('\n');
+      let out = [];
+      let inTable = false;
+      let isHeader = true;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith('|') && line.endsWith('|')) {
+          const cells = line.slice(1, -1).split('|').map(c => c.trim());
+          if (cells.every(c => /^[-:]+$/.test(c))) {
+            isHeader = false;
+            continue;
+          }
+          if (!inTable) {
+            out.push('<div style="overflow-x:auto;margin:6px 0;"><table style="width:100%;border-collapse:collapse;font-size:11px;">');
+            inTable = true;
+            isHeader = true;
+          }
+          const tag = isHeader ? 'th' : 'td';
+          const bg = isHeader ? 'background:#f1f5f9;font-weight:700;' : 'border-top:1px solid #e2e8f0;';
+          out.push('<tr>' + cells.map(c => `<${tag} style="padding:4px 6px;text-align:left;${bg}">${c}</${tag}>`).join('') + '</tr>');
+          isHeader = false;
+        } else {
+          if (inTable) {
+            out.push('</table></div>');
+            inTable = false;
+          }
+          out.push(line);
+        }
+      }
+      if (inTable) out.push('</table></div>');
+
+      return out.join('\n')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/`(.*?)`/g, '<code style="background: #f1f5f9; padding: 2px 4px; border-radius: 4px; font-family: monospace;">$1</code>')

@@ -385,7 +385,10 @@ function closeSubmitModal() {
   document.getElementById('submitModal').style.display = 'none';
 }
 
+let isSubmittingExam = false;
 function executeFinalSubmit(isDisqualified = false) {
+  if (isSubmittingExam) return;
+  isSubmittingExam = true;
   if (examTimerInterval) clearInterval(examTimerInterval);
   closeSubmitModal();
 

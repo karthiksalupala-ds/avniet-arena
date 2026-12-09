@@ -318,6 +318,9 @@ main.exam-viewport {
   .exam-split-grid {
     grid-template-columns: 1fr;
   }
+  .exam-candidate-ribbon {
+    position: static;
+  }
 }
 
 .question-paper-card {
