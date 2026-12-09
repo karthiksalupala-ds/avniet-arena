@@ -50,7 +50,8 @@
 
         <div class="form-group-box">
           <label for="studentRollInput">Enter Hall Ticket / College Roll Number</label>
-          <input type="text" id="studentRollInput" class="hallticket-input" placeholder="e.g. 24xx1A0542" oninput="detectStudentBranch()">
+          <input type="text" id="studentRollInput" class="hallticket-input" placeholder="e.g. 24xx1A0542" oninput="detectStudentBranch(); document.getElementById('rollErrorMsg').style.display='none';">
+          <p id="rollErrorMsg" style="display: none; color: #dc2626; font-size: 12px; font-weight: 700; margin-top: 6px;">Please enter a valid AVNIET Hall Ticket Number (e.g. 24xx1A0542).</p>
         </div>
 
         <div class="candidate-meta-strip">
@@ -306,10 +307,13 @@
 
     function validateAndLaunchTest() {
       const input = document.getElementById('studentRollInput').value.trim().toUpperCase();
+      const errEl = document.getElementById('rollErrorMsg');
       if (!input || input.length < 5) {
-        alert("Please enter a valid AVNIET Hall Ticket Number (e.g. 24xx1A0542)");
+        if (errEl) errEl.style.display = 'block';
+        document.getElementById('studentRollInput').focus();
         return;
       }
+      if (errEl) errEl.style.display = 'none';
 
       currentStudent.roll = input;
       currentStudent.batch = document.getElementById('detectedBatchText').innerText.split(' ')[0];

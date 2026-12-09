@@ -216,8 +216,8 @@
         /* Prompt Quick Chips */
         .copilot-chips-row {
           display: flex;
+          flex-wrap: wrap;
           gap: 6px;
-          overflow-x: auto;
           padding: 8px 14px;
           background: #ffffff;
           border-top: 1px solid #f1f5f9;

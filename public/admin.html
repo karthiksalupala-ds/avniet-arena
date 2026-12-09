@@ -654,6 +654,14 @@
       justify-content: space-between;
       gap: 10px;
     }
+    .test-link-preview-box span {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .test-link-preview-box .btn-action-audit {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
     .test-quick-btn-row {
       display: flex;
       gap: 10px;
@@ -1073,6 +1081,66 @@
       gap: 8px;
       z-index: 999999;
     }
+    .mobile-menu-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--brand-navy);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .mobile-sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      z-index: 990;
+    }
+    .mobile-sidebar-backdrop.open {
+      display: block;
+    }
+    @media (max-width: 900px) {
+      aside.admin-sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      aside.admin-sidebar.open {
+        transform: translateX(0);
+      }
+      main.admin-main-viewport {
+        margin-left: 0;
+        width: 100%;
+        min-width: 0;
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+      header.admin-top-bar {
+        height: auto;
+        min-height: var(--header-height);
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .top-right-actions {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+      .admin-content-area {
+        padding: 16px 14px 88px;
+      }
+      .charts-analytics-row,
+      .test-quick-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1102,7 +1170,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
         <span>Unlock Management Console</span>
       </button>
-      <p id="pinErrorMsg" style="color: #ef4444; font-size: 12px; margin-top: 10px; display: none;">Invalid Passcode. Enter <strong>admin2026</strong></p>
+      <p id="pinErrorMsg" style="color: #ef4444; font-size: 12px; margin-top: 10px; display: none;">Invalid passcode. Please try again.</p>
     </div>
   </div>
 
@@ -1234,6 +1302,7 @@
       </div>
     </div>
   </aside>
+  <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
 
   <!-- ==============================================================
        MAIN LAYOUT VIEWPORT
@@ -1242,9 +1311,14 @@
     
     <!-- Top Executive Header Bar -->
     <header class="admin-top-bar">
-      <div class="top-left-heading">
-        <span class="top-breadcrumbs">Examination Branch / Management</span>
-        <h2 id="pageMainHeading">Executive Examination Dashboard</h2>
+      <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+        <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Toggle navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </button>
+        <div class="top-left-heading">
+          <span class="top-breadcrumbs">Examination Branch / Management</span>
+          <h2 id="pageMainHeading">Executive Examination Dashboard</h2>
+        </div>
       </div>
 
       <div class="top-right-actions">
@@ -1844,8 +1918,8 @@
           <div class="metrics-summary-grid">
             <div class="metric-card" style="border-left: 4px solid #2563eb;">
               <span class="metric-title">Eligible Candidates</span>
-              <div class="metric-val" id="liveMetricEligible">120</div>
-              <div class="metric-sub-label">Batches 2027 & 2028 CSE/IT</div>
+              <div class="metric-val" id="liveMetricEligible">0</div>
+              <div class="metric-sub-label">Registered Student Roster</div>
             </div>
             <div class="metric-card" style="border-left: 4px solid #10b981;">
               <span class="metric-title">Completed Submissions</span>
@@ -2015,7 +2089,7 @@ Your Placement Readiness Aptitude Assessment is now LIVE.
 ⚖️ *Marking:* +1.0 Mark Correct | -0.25 Mark Negative Marking
 🛡️ *Proctoring:* Strict AI Proctoring (3 Tab-Switch Strikes = Auto Disqualification)
 
-🔗 *Direct Test Link:* https://karthiksalupala-ds.github.io/avniet-arena/
+🔗 *Direct Test Link:* https://avniet-arena.onrender.com/
 
 *Instructions:* Enter your registered Hall Ticket number and attend in full-screen mode. Best of luck!
               </div>
@@ -2037,11 +2111,11 @@ Your Placement Readiness Aptitude Assessment is now LIVE.
 Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
 🧩 *Format:* Interactive Game-based Deductive Logic Matrix
-⏱️ *Duration:* 10 Minutes
+⏱️ *Duration:* 2 Minutes
 🎯 *Objective:* Pattern deduction, logical speed & spatial accuracy
 🛡️ *Proctoring:* Active session monitoring
 
-🔗 *Direct Game Link:* https://karthiksalupala-ds.github.io/avniet-arena/game.html
+🔗 *Direct Game Link:* https://avniet-arena.onrender.com/game.html
 
 *Instructions:* Solve all puzzle levels as quickly as possible. Best of luck!
               </div>
@@ -2176,9 +2250,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
               <div class="metric-sub-label">Latency: ~240ms • Connected</div>
             </div>
             <div class="metric-card">
-              <span class="metric-title">GitHub Pages Edge</span>
+              <span class="metric-title">Render Cloud Engine</span>
               <div class="metric-val" style="color: #2563eb; font-size: 24px;">Active</div>
-              <div class="metric-sub-label">HTTP/2 • Central India Edge</div>
+              <div class="metric-sub-label">HTTPS • Node.js Enterprise API</div>
             </div>
             <div class="metric-card">
               <span class="metric-title">AI Proctor Engine</span>
@@ -2306,8 +2380,18 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       }
     }
 
+    function toggleMobileSidebar(forceOpen) {
+      const aside = document.querySelector('aside.admin-sidebar');
+      const backdrop = document.getElementById('mobileSidebarBackdrop');
+      if (!aside || !backdrop) return;
+      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !aside.classList.contains('open');
+      aside.classList.toggle('open', shouldOpen);
+      backdrop.classList.toggle('open', shouldOpen);
+    }
+
     // Switch Tabs in Left Sidebar
     function switchAdminTab(tabKey) {
+      toggleMobileSidebar(false);
       document.querySelectorAll('.admin-view-tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
 
@@ -3410,10 +3494,12 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const disq = candidateData.filter(c => c.status && c.status.includes("DISQUALIFIED")).length;
       const attending = candidateData.filter(c => c.status && c.status.includes("Attending")).length;
 
+      const elElig = document.getElementById('liveMetricEligible');
       const elComp = document.getElementById('liveMetricCompleted');
       const elDisq = document.getElementById('liveMetricDisqualified');
       const elAtt = document.getElementById('liveMetricAttending');
 
+      if (elElig) elElig.innerText = Array.isArray(studentRoster) ? studentRoster.length : 0;
       if (elComp) elComp.innerText = completed;
       if (elDisq) elDisq.innerText = disq;
       if (elAtt) elAtt.innerText = attending;
