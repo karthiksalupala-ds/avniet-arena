@@ -1899,16 +1899,16 @@
            ========================================================== -->
       <section class="admin-view-tab" id="view-livemonitor">
         <div class="settings-panel-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
             <div>
               <h3 style="color: var(--brand-navy); margin: 0; font-size: 18px;">⚡ Live Examination Operational Control Room</h3>
               <p style="font-size: 13px; color: var(--text-muted); margin: 4px 0 0;">
                 Surveillance and live participant telemetry for active assessments
               </p>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 100%;">
               <span style="font-size: 12px; font-weight: 700; color: var(--text-muted);">SELECT LIVE EXAM:</span>
-              <select id="liveMonitorExamSelector" class="filter-input-clean" onchange="updateLiveMonitorView()">
+              <select id="liveMonitorExamSelector" class="filter-input-clean" style="max-width: 100%;" onchange="updateLiveMonitorView()">
                 <!-- Populated -->
               </select>
             </div>
