@@ -38,6 +38,54 @@ function requireAdminAuth(req, res, next) {
   return res.status(401).json({ error: "Unauthorized access: Valid institutional credentials required." });
 }
 
+// Bot-to-Arena Authentication Middleware
+function requireBotAuth(req, res, next) {
+  const secret = req.headers['x-bot-secret'] || req.query.secret;
+  const expectedBotSecret = process.env.BOT_API_SECRET || process.env.ADMIN_SESSION_SECRET || "avniet_controller_autonomous_2026";
+  if (secret === expectedBotSecret) {
+    return next();
+  }
+  return res.status(401).json({ error: "Unauthorized bot request: Invalid x-bot-secret." });
+}
+
+function getUnifiedTop5(examId, limit = 5) {
+  const subs = Storage.getSubmissions().filter(s => !examId || s.examId === examId);
+  const gameResults = GameSessionManager.getResultsList().filter(r => !examId || r.examId === examId);
+
+  const combined = [...subs];
+  const seenKeys = new Set(subs.map(s => `${s.examId}:${(s.roll || '').toUpperCase()}`));
+  for (const r of gameResults) {
+    const key = `${r.examId}:${(r.roll || '').toUpperCase()}`;
+    if (!seenKeys.has(key)) {
+      combined.push(r);
+      seenKeys.add(key);
+    }
+  }
+
+  const valid = combined.filter(s => !s.status || (!s.status.includes('DISQUALIFIED') && !s.status.includes('RISK_FLAGGED')));
+  valid.sort((a, b) => {
+    const scoreDiff = (parseFloat(b.score) || 0) - (parseFloat(a.score) || 0);
+    if (Math.abs(scoreDiff) > 0.01) return scoreDiff;
+    const accA = parseFloat(String(a.accuracy || a.accuracyPct || '0').replace('%', '')) || 0;
+    const accB = parseFloat(String(b.accuracy || b.accuracyPct || '0').replace('%', '')) || 0;
+    if (Math.abs(accB - accA) > 0.01) return accB - accA;
+    return String(a.time || a.timeSpent || '99m').localeCompare(String(b.time || b.timeSpent || '99m'));
+  });
+
+  return valid.slice(0, limit).map((s, idx) => ({
+    rank: idx + 1,
+    roll: s.roll,
+    branch: s.branch || 'CSE',
+    batch: s.batch || '2028',
+    score: s.score,
+    rawCorrect: s.rawCorrect ?? null,
+    totalAttempts: s.totalAttempts ?? null,
+    peakLevel: s.peakLevel ?? null,
+    accuracy: s.accuracy || (typeof s.accuracyPct === 'number' ? `${s.accuracyPct}%` : 'N/A'),
+    time: s.time || s.timeSpent || '--'
+  }));
+}
+
 // ==============================================================
 // API ROUTES
 // ==============================================================
@@ -703,6 +751,161 @@ app.get('/api/admin/top5', requireAdminAuth, (req, res) => {
 // 10. Audit Logs Stream
 app.get('/api/admin/logs', requireAdminAuth, (req, res) => {
   res.json({ success: true, logs: Storage.getLogs() });
+});
+
+// ==============================================================
+// WHATSAPP BOT INTEGRATION & AUTOMATION API (Option B: GitHub Actions)
+// ==============================================================
+
+// Direct Bot-to-Arena Read Endpoints (no Google Sheets middleman)
+app.get('/api/bot/live-exams', requireBotAuth, (req, res) => {
+  const baseUrl = (process.env.PUBLIC_APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  const exams = Storage.getExams()
+    .filter(e => e.status === 'LIVE')
+    .map(e => ({
+      id: e.id,
+      title: e.title,
+      type: e.type,
+      category: e.category,
+      durationMinutes: e.durationMinutes,
+      questionCount: e.questionCount,
+      targetBatches: e.targetBatches || ['2027', '2028'],
+      url: e.type === 'game' ? `${baseUrl}/game.html?examId=${e.id}` : `${baseUrl}/?examId=${e.id}`
+    }));
+  res.json({ success: true, exams });
+});
+
+app.get('/api/bot/top5', requireBotAuth, (req, res) => {
+  const examId = req.query.examId || 'EXAM-AVN-2026-APT';
+  const limit = Math.min(20, Math.max(1, parseInt(req.query.limit || '5', 10)));
+  const exam = Storage.getExams().find(e => e.id === examId) || null;
+  const top5 = getUnifiedTop5(examId, limit);
+  res.json({
+    success: true,
+    examId,
+    examTitle: exam ? exam.title : examId,
+    examType: exam ? exam.type : 'aptitude',
+    top5
+  });
+});
+
+app.get('/api/bot/automation-config', requireBotAuth, (req, res) => {
+  const config = Storage.getAutomationConfig();
+  const exam = Storage.getExams().find(e => e.id === config.examId) || null;
+  res.json({
+    success: true,
+    config,
+    examTitle: exam ? exam.title : config.examId,
+    examType: exam ? exam.type : 'game'
+  });
+});
+
+app.post('/api/bot/automation-ack', requireBotAuth, (req, res) => {
+  const { action, dateIst } = req.body || {};
+  const todayIst = dateIst || new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const patch = {};
+  if (action === 'launch_exam') patch.lastLaunchDateIst = todayIst;
+  if (action === 'announce_top5') patch.lastAnnounceDateIst = todayIst;
+  const updated = Storage.saveAutomationConfig(patch);
+  Storage.addLog({
+    type: 'BOT_AUTOMATION',
+    subject: 'GitHub Bot',
+    detail: `Automation acknowledged '${action}' for ${todayIst}`,
+    status: 'VERIFIED'
+  });
+  res.json({ success: true, config: updated });
+});
+
+// Admin WhatsApp Bot Status & Weekly Automation Config
+app.get('/api/admin/whatsapp/status', requireAdminAuth, (req, res) => {
+  const hasPat = Boolean(process.env.GITHUB_BOT_PAT && process.env.GITHUB_BOT_PAT.trim().length > 10);
+  const repo = process.env.GITHUB_BOT_REPO || '';
+  const workflow = process.env.GITHUB_BOT_WORKFLOW || 'arena-dispatch.yml';
+  res.json({
+    success: true,
+    configured: hasPat && Boolean(repo),
+    repo: repo || null,
+    workflow,
+    config: Storage.getAutomationConfig()
+  });
+});
+
+app.post('/api/admin/whatsapp/automation', requireAdminAuth, (req, res) => {
+  const { enabled, dayOfWeek, launchTimeIst, announceTimeIst, examId, targetBatches } = req.body || {};
+  const updated = Storage.saveAutomationConfig({
+    enabled: Boolean(enabled),
+    dayOfWeek: dayOfWeek || 'Saturday',
+    launchTimeIst: launchTimeIst || '10:00',
+    announceTimeIst: announceTimeIst || '20:00',
+    examId: examId || 'EXAM-AVN-2026-COG',
+    targetBatches: Array.isArray(targetBatches) && targetBatches.length ? targetBatches : ['2027', '2028']
+  });
+  Storage.addLog({
+    type: 'AUTOMATION_CONFIG',
+    subject: 'Admin',
+    detail: `${updated.enabled ? 'Enabled' : 'Paused'} ${updated.dayOfWeek} automation for ${updated.examId}`,
+    status: 'INFO'
+  });
+  res.json({ success: true, config: updated });
+});
+
+app.post('/api/admin/whatsapp/trigger', requireAdminAuth, async (req, res) => {
+  const { action = 'launch_exam', examId = 'EXAM-AVN-2026-COG', batch = 'ALL' } = req.body || {};
+  const pat = (process.env.GITHUB_BOT_PAT || '').trim();
+  const repo = (process.env.GITHUB_BOT_REPO || '').trim();
+  const workflow = (process.env.GITHUB_BOT_WORKFLOW || 'arena-dispatch.yml').trim();
+  const ref = (process.env.GITHUB_BOT_REF || 'main').trim();
+
+  if (!pat || !repo) {
+    return res.status(400).json({
+      success: false,
+      needsConfig: true,
+      error: 'GitHub Bot Bridge not configured yet. Set GITHUB_BOT_PAT and GITHUB_BOT_REPO in Render Environment Variables.'
+    });
+  }
+
+  try {
+    const ghUrl = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+    const ghRes = await fetch(ghUrl, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': `Bearer ${pat}`,
+        'User-Agent': 'AVNIET-Arena-Admin',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        ref,
+        inputs: {
+          action: String(action),
+          exam_id: String(examId),
+          batch: String(batch)
+        }
+      })
+    });
+
+    if (!ghRes.ok) {
+      const errText = await ghRes.text();
+      return res.status(ghRes.status).json({
+        success: false,
+        error: `GitHub dispatch failed (${ghRes.status}): ${errText.slice(0, 200)}`
+      });
+    }
+
+    Storage.addLog({
+      type: 'BOT_TRIGGER',
+      subject: examId,
+      detail: `Triggered GitHub Actions '${action}' for ${examId} (Batch: ${batch})`,
+      status: 'VERIFIED'
+    });
+
+    return res.json({
+      success: true,
+      message: `Dispatched '${action}' to ${repo} (${workflow}). Bot will post to WhatsApp in ~15–25s.`
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: `Failed to reach GitHub API: ${err.message}` });
+  }
 });
 
 // ==============================================================

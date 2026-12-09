@@ -1,0 +1,173 @@
+# ==============================================================
+# AVNIET ARENA — PRIVATE BOT REPO DISPATCH WORKFLOW
+# Drop this file into your private WhatsApp bot repo at:
+#   .github/workflows/arena-dispatch.yml
+#
+# Your existing daily 8:00 AM poll workflow stays 100% untouched.
+#
+# Required Secrets in your Private Bot Repo:
+#   ARENA_BASE_URL   = https://avniet-arena.onrender.com
+#   BOT_API_SECRET   = (same as BOT_API_SECRET on Render)
+#   GREEN_API_ID     = (your existing Green API Instance ID)
+#   GREEN_API_TOKEN  = (your existing Green API Token)
+#   GROUP_ID_2027    = (WhatsApp group JID for Batch 2027)
+#   GROUP_ID_2028    = (WhatsApp group JID for Batch 2028)
+#   GROUP_ID_2029    = (WhatsApp group JID for Batch 2029)
+#
+# Required Env Vars on Render (avniet-arena):
+#   BOT_API_SECRET   = (shared secret)
+#   GITHUB_BOT_PAT   = (GitHub Fine-Grained PAT with Actions: Read & Write)
+#   GITHUB_BOT_REPO  = karthiksalupala-ds/<your-private-bot-repo>
+# ==============================================================
+
+name: AVNIET Arena WhatsApp Dispatch
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action: launch_exam or announce_top5"
+        required: true
+        default: "launch_exam"
+      exam_id:
+        description: "AVNIET Arena Exam ID"
+        required: true
+        default: "EXAM-AVN-2026-COG"
+      batch:
+        description: "Target Batch (ALL, 2027, 2028, 2029)"
+        required: true
+        default: "ALL"
+
+  # Runs every 30 mins on Saturdays & Sundays (IST) to execute Admin Weekly Schedule
+  schedule:
+    - cron: "0,30 * * * 6,0"
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Private Bot Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies
+        run: pip install requests
+
+      - name: Execute Arena Bot Bridge
+        env:
+          ARENA_BASE_URL: ${{ secrets.ARENA_BASE_URL }}
+          BOT_API_SECRET: ${{ secrets.BOT_API_SECRET }}
+          GREEN_API_ID: ${{ secrets.GREEN_API_ID }}
+          GREEN_API_TOKEN: ${{ secrets.GREEN_API_TOKEN }}
+          GROUP_ID_2027: ${{ secrets.GROUP_ID_2027 }}
+          GROUP_ID_2028: ${{ secrets.GROUP_ID_2028 }}
+          GROUP_ID_2029: ${{ secrets.GROUP_ID_2029 }}
+          INPUT_ACTION: ${{ github.event.inputs.action }}
+          INPUT_EXAM_ID: ${{ github.event.inputs.exam_id }}
+          INPUT_BATCH: ${{ github.event.inputs.batch }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - << 'EOF'
+          import os, time, random, datetime, requests
+
+          BASE = os.environ["ARENA_BASE_URL"].rstrip("/")
+          HEADERS = {"x-bot-secret": os.environ["BOT_API_SECRET"]}
+          GREEN_URL = f"https://api.green-api.com/waInstance{os.environ['GREEN_API_ID']}/sendMessage/{os.environ['GREEN_API_TOKEN']}"
+
+          GROUPS = {
+              "2027": os.environ.get("GROUP_ID_2027", ""),
+              "2028": os.environ.get("GROUP_ID_2028", ""),
+              "2029": os.environ.get("GROUP_ID_2029", ""),
+          }
+
+          def send_to_batches(batches, text):
+              sent = 0
+              for b in batches:
+                  gid = GROUPS.get(str(b), "").strip()
+                  if not gid:
+                      continue
+                  if sent > 0:
+                      time.sleep(random.uniform(6, 10))
+                  r = requests.post(GREEN_URL, json={"chatId": gid, "message": text}, timeout=20)
+                  print(f"Sent to batch {b} ({gid}): {r.status_code}")
+                  sent += 1
+
+          def format_launch(exam):
+              kind = "Cognitive Deductive Logic" if exam["type"] == "game" else "Aptitude & Technical Assessment"
+              return (
+                  f"🏛️ *AVN INSTITUTE OF ENGINEERING & TECHNOLOGY*\n"
+                  f"*AVNIET ARENA — {kind}*\n\n"
+                  f"📢 *{exam['title']}* is now *LIVE*!\n"
+                  f"⏱️ *Duration:* {exam['durationMinutes']} Min(s)\n"
+                  f"🔗 *Direct Link:* {exam['url']}\n\n"
+                  f"Enter your Hall Ticket number to start. Best of luck!"
+              )
+
+          def format_top5(data):
+              top5 = data.get("top5", [])
+              if not top5:
+                  return None
+              medals = ["🥇 Rank 1", "🥈 Rank 2", "🥉 Rank 3", "4️⃣ Rank 4", "5️⃣ Rank 5"]
+              lines = [
+                  f"🏆 *AVNIET ARENA HALL OF FAME* 🏆",
+                  f"📘 *{data.get('examTitle', data['examId'])}*",
+                  ""
+              ]
+              for idx, row in enumerate(top5):
+                  medal = medals[idx] if idx < len(medals) else f"#{idx+1}"
+                  extra = f"Lv {row['peakLevel']}" if row.get("peakLevel") else f"{row['score']} pts"
+                  lines.append(f"{medal}: *{row['roll']}* ({row['branch']}) — {extra} | {row['accuracy']} ⚡")
+              lines.append("\n👏 Congratulations to our top performers!")
+              return "\n".join(lines)
+
+          event = os.environ["EVENT_NAME"]
+          if event == "workflow_dispatch":
+              action = os.environ["INPUT_ACTION"]
+              exam_id = os.environ["INPUT_EXAM_ID"]
+              batch = os.environ["INPUT_BATCH"]
+              if action == "launch_exam":
+                  exams = requests.get(f"{BASE}/api/bot/live-exams", headers=HEADERS, timeout=15).json().get("exams", [])
+                  exam = next((e for e in exams if e["id"] == exam_id), None)
+                  if exam:
+                      batches = exam.get("targetBatches", ["2027", "2028"]) if batch == "ALL" else [batch]
+                      send_to_batches(batches, format_launch(exam))
+              elif action == "announce_top5":
+                  data = requests.get(f"{BASE}/api/bot/top5?examId={exam_id}&limit=5", headers=HEADERS, timeout=15).json()
+                  msg = format_top5(data)
+                  if msg:
+                      batches = ["2027", "2028"] if batch == "ALL" else [batch]
+                      send_to_batches(batches, msg)
+          else:
+              # Scheduled weekly check (IST = UTC + 5:30)
+              ist_now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+              today_name = ist_now.strftime("%A")
+              today_str = ist_now.strftime("%Y-%m-%d")
+              hhmm = ist_now.strftime("%H:%M")
+
+              cfg_res = requests.get(f"{BASE}/api/bot/automation-config", headers=HEADERS, timeout=15).json()
+              cfg = cfg_res.get("config", {})
+              if not cfg.get("enabled") or cfg.get("dayOfWeek") != today_name:
+                  print("No automation scheduled for today.")
+                  raise SystemExit(0)
+
+              exam_id = cfg["examId"]
+              batches = cfg.get("targetBatches", ["2027", "2028"])
+
+              if hhmm >= cfg.get("launchTimeIst", "10:00") and cfg.get("lastLaunchDateIst") != today_str:
+                  exams = requests.get(f"{BASE}/api/bot/live-exams", headers=HEADERS, timeout=15).json().get("exams", [])
+                  exam = next((e for e in exams if e["id"] == exam_id), None)
+                  if exam:
+                      send_to_batches(batches, format_launch(exam))
+                      requests.post(f"{BASE}/api/bot/automation-ack", headers=HEADERS, json={"action": "launch_exam", "dateIst": today_str}, timeout=15)
+
+              if hhmm >= cfg.get("announceTimeIst", "20:00") and cfg.get("lastAnnounceDateIst") != today_str:
+                  data = requests.get(f"{BASE}/api/bot/top5?examId={exam_id}&limit=5", headers=HEADERS, timeout=15).json()
+                  msg = format_top5(data)
+                  if msg:
+                      send_to_batches(batches, msg)
+                      requests.post(f"{BASE}/api/bot/automation-ack", headers=HEADERS, json={"action": "announce_top5", "dateIst": today_str}, timeout=15)
+          EOF

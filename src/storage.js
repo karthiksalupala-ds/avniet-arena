@@ -16,11 +16,25 @@ if (!fs.existsSync(DATA_DIR)) {
 const EXAMS_FILE = path.join(DATA_DIR, 'exams.json');
 const SUBMISSIONS_FILE = path.join(DATA_DIR, 'submissions.json');
 const AUDIT_LOGS_FILE = path.join(DATA_DIR, 'audit_logs.json');
+const AUTOMATION_FILE = path.join(DATA_DIR, 'whatsapp_automation.json');
 
 // In-Memory High-Speed Cache
 let cachedExams = null;
 let cachedSubmissions = null;
 let cachedLogs = null;
+let cachedAutomation = null;
+
+const DEFAULT_AUTOMATION = {
+  enabled: false,
+  dayOfWeek: 'Saturday',
+  launchTimeIst: '10:00',
+  announceTimeIst: '20:00',
+  examId: 'EXAM-AVN-2026-COG',
+  targetBatches: ['2027', '2028'],
+  lastLaunchDateIst: null,
+  lastAnnounceDateIst: null,
+  updatedAt: null
+};
 
 // Async Google Sheets Dispatch Queue (Prevents HTTP 429 lockouts)
 const cloudSyncQueue = [];
@@ -189,6 +203,25 @@ const Storage = {
     });
 
     return logItem;
+  },
+
+  // --- WHATSAPP AUTOMATION CONFIG ---
+  getAutomationConfig() {
+    if (!cachedAutomation) {
+      cachedAutomation = { ...DEFAULT_AUTOMATION, ...readJsonFile(AUTOMATION_FILE, {}) };
+    }
+    return cachedAutomation;
+  },
+
+  saveAutomationConfig(patch = {}) {
+    const current = this.getAutomationConfig();
+    cachedAutomation = {
+      ...current,
+      ...patch,
+      updatedAt: new Date().toISOString()
+    };
+    writeJsonFile(AUTOMATION_FILE, cachedAutomation);
+    return cachedAutomation;
   },
 
   // --- GOOGLE SHEETS BATCH DISPATCHER ---

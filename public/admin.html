@@ -2040,6 +2040,72 @@
             </div>
           </div>
 
+          <!-- GITHUB ACTIONS BOT BRIDGE & SATURDAY AUTOMATION -->
+          <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 20px; margin-bottom: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+              <div>
+                <h4 style="margin: 0; font-size: 15px; color: var(--brand-navy);">🤖 Private WhatsApp Bot Bridge (GitHub Actions + Green API)</h4>
+                <p style="margin: 3px 0 0; font-size: 12px; color: var(--text-muted);">
+                  Triggers your private bot repository without modifying your daily 8:00 AM poll job.
+                </p>
+              </div>
+              <span id="botBridgeBadge" class="status-badge-pill draft">Checking bridge...</span>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px;">
+              <select id="botDispatchExamSelect" class="filter-input-clean" style="max-width: 300px;"></select>
+              <select id="botDispatchBatchSelect" class="filter-input-clean">
+                <option value="ALL">All Target Batches</option>
+                <option value="2027">Batch 2027</option>
+                <option value="2028">Batch 2028</option>
+                <option value="2029">Batch 2029</option>
+              </select>
+              <button type="button" class="btn-header-action accent" onclick="triggerWhatsAppBot('launch_exam')">
+                <span>🚀 Launch Exam via Bot</span>
+              </button>
+              <button type="button" class="btn-header-action primary" onclick="triggerWhatsAppBot('announce_top5')">
+                <span>🏆 Post Top 5 via Bot</span>
+              </button>
+            </div>
+
+            <div style="border-top: 1px dashed #cbd5e1; padding-top: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+                <strong style="font-size: 13px; color: var(--brand-navy);">📅 Weekly Auto-Schedule (e.g. Saturday Special)</strong>
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--brand-navy); cursor: pointer;">
+                  <input type="checkbox" id="botAutoEnabled">
+                  <span>Enable Weekly Automation</span>
+                </label>
+              </div>
+              <div class="form-row-grid" style="margin-bottom: 10px;">
+                <div class="form-field-group">
+                  <label for="botAutoDay">Day of Week</label>
+                  <select id="botAutoDay" class="form-field-input">
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Wednesday">Wednesday</option>
+                  </select>
+                </div>
+                <div class="form-field-group">
+                  <label for="botAutoExam">Scheduled Assessment</label>
+                  <select id="botAutoExam" class="form-field-input"></select>
+                </div>
+                <div class="form-field-group">
+                  <label for="botAutoLaunchTime">Launch Time (IST)</label>
+                  <input type="time" id="botAutoLaunchTime" class="form-field-input" value="10:00">
+                </div>
+                <div class="form-field-group">
+                  <label for="botAutoAnnounceTime">Top 5 Time (IST)</label>
+                  <input type="time" id="botAutoAnnounceTime" class="form-field-input" value="20:00">
+                </div>
+              </div>
+              <div style="display: flex; justify-content: flex-end;">
+                <button type="button" class="btn-header-action primary" onclick="saveBotAutomationConfig()">Save Weekly Schedule</button>
+              </div>
+            </div>
+          </div>
+
           <!-- TOP 5 ANNOUNCEMENT CARD -->
           <div style="background: #ffffff; border: 2px solid #eab308; border-radius: 14px; padding: 22px; margin-bottom: 24px; box-shadow: 0 4px 14px rgba(234, 179, 8, 0.1);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
@@ -2503,6 +2569,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       renderExamsManagementTable();
       renderDashboardActiveExams();
       populateExamSelectors();
+      loadBotAutomationStatus();
       updateMetricCounters();
       initAnalyticsCharts();
     }
@@ -2891,6 +2958,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       renderExamsManagementTable();
       renderDashboardActiveExams();
       populateExamSelectors();
+      loadBotAutomationStatus();
       showToast(`Exam "${title}" deleted permanently.`, "🗑️");
     }
 
@@ -2910,6 +2978,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       renderExamsManagementTable();
       renderDashboardActiveExams();
       populateExamSelectors();
+      loadBotAutomationStatus();
       showToast(`Exam ${examId} status updated to ${nextStatus}.`);
     }
 
@@ -3438,6 +3507,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       renderExamsManagementTable();
       renderDashboardActiveExams();
       populateExamSelectors();
+      loadBotAutomationStatus();
       goToCreatorStep(5);
       showToast(`Exam ${uniqueId} approved & published live!`);
     }
@@ -3463,12 +3533,96 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const exams = ExamRegistry.getAllExams();
       const annSel = document.getElementById('announcementExamSelect');
       const liveSel = document.getElementById('liveMonitorExamSelector');
+      const botDispSel = document.getElementById('botDispatchExamSelect');
+      const botAutoSel = document.getElementById('botAutoExam');
 
       if (annSel) {
         annSel.innerHTML = exams.map(e => `<option value="${e.id}">${e.title} (${e.id})</option>`).join('');
       }
       if (liveSel) {
         liveSel.innerHTML = exams.map(e => `<option value="${e.id}" ${e.status === 'LIVE' ? 'selected' : ''}>${e.title} [${e.status}]</option>`).join('');
+      }
+      if (botDispSel) {
+        botDispSel.innerHTML = exams.map(e => `<option value="${e.id}">${e.title} (${e.id})</option>`).join('');
+      }
+      if (botAutoSel) {
+        botAutoSel.innerHTML = exams.map(e => `<option value="${e.id}">${e.title} (${e.id})</option>`).join('');
+      }
+    }
+
+    async function loadBotAutomationStatus() {
+      try {
+        const res = await fetch('/api/admin/whatsapp/status?token=avniet_controller_autonomous_2026');
+        const data = await res.json();
+        const badge = document.getElementById('botBridgeBadge');
+        if (badge) {
+          if (data.configured) {
+            badge.className = 'status-badge-pill live';
+            badge.innerText = `● Connected: ${data.repo}`;
+          } else {
+            badge.className = 'status-badge-pill suspicious';
+            badge.innerText = '⚙️ Set GITHUB_BOT_PAT & GITHUB_BOT_REPO in Render';
+          }
+        }
+        if (data.config) {
+          const c = data.config;
+          const elEn = document.getElementById('botAutoEnabled');
+          const elDay = document.getElementById('botAutoDay');
+          const elExam = document.getElementById('botAutoExam');
+          const elLaunch = document.getElementById('botAutoLaunchTime');
+          const elAnn = document.getElementById('botAutoAnnounceTime');
+          if (elEn) elEn.checked = Boolean(c.enabled);
+          if (elDay && c.dayOfWeek) elDay.value = c.dayOfWeek;
+          if (elExam && c.examId) elExam.value = c.examId;
+          if (elLaunch && c.launchTimeIst) elLaunch.value = c.launchTimeIst;
+          if (elAnn && c.announceTimeIst) elAnn.value = c.announceTimeIst;
+        }
+      } catch (e) {}
+    }
+
+    async function saveBotAutomationConfig() {
+      const payload = {
+        enabled: document.getElementById('botAutoEnabled')?.checked || false,
+        dayOfWeek: document.getElementById('botAutoDay')?.value || 'Saturday',
+        examId: document.getElementById('botAutoExam')?.value || 'EXAM-AVN-2026-COG',
+        launchTimeIst: document.getElementById('botAutoLaunchTime')?.value || '10:00',
+        announceTimeIst: document.getElementById('botAutoAnnounceTime')?.value || '20:00'
+      };
+      try {
+        const res = await fetch('/api/admin/whatsapp/automation?token=avniet_controller_autonomous_2026', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Saved ${payload.dayOfWeek} automation (${payload.enabled ? 'Enabled' : 'Paused'}).`, '📅');
+        } else {
+          showToast(data.error || 'Failed to save schedule.', '⚠️');
+        }
+      } catch (e) {
+        showToast('Network error saving schedule.', '⚠️');
+      }
+    }
+
+    async function triggerWhatsAppBot(action) {
+      const examId = document.getElementById('botDispatchExamSelect')?.value || 'EXAM-AVN-2026-COG';
+      const batch = document.getElementById('botDispatchBatchSelect')?.value || 'ALL';
+      showToast(`Dispatching '${action}' to WhatsApp Bot...`, '🚀');
+      try {
+        const res = await fetch('/api/admin/whatsapp/trigger?token=avniet_controller_autonomous_2026', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, examId, batch })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message, '✅');
+        } else {
+          showToast(data.error || 'Bot dispatch failed.', '⚠️');
+        }
+      } catch (e) {
+        showToast('Network error triggering bot.', '⚠️');
       }
     }
 
