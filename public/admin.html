@@ -92,24 +92,45 @@
     .admin-auth-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(9, 14, 26, 0.94);
-      backdrop-filter: blur(12px);
+      background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.22), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(124, 58, 237, 0.18), transparent 45%),
+                  rgba(9, 14, 26, 0.96);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       z-index: 99999;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
+      overflow: hidden;
+    }
+    .admin-auth-topo {
+      position: absolute;
+      inset: -20px;
+      width: calc(100% + 40px);
+      height: calc(100% + 40px);
+      opacity: 0.14;
+      pointer-events: none;
+      animation: topoDrift 14s ease-in-out infinite;
+    }
+    @keyframes topoDrift {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-12px) scale(1.015); }
     }
     .admin-pin-card {
-      background: #ffffff;
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border-radius: 24px;
       padding: 40px 32px;
       width: 100%;
       max-width: 440px;
       text-align: center;
-      box-shadow: 0 25px 60px -15px rgba(0,0,0,0.5);
-      border: 1px solid #cbd5e1;
-      animation: modalFadeIn 0.25s ease-out;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
     @keyframes modalFadeIn {
       from { opacity: 0; transform: scale(0.96); }
@@ -175,6 +196,14 @@
       justify-content: space-between;
       padding: 20px 14px;
       z-index: 1000;
+    }
+
+    .sidebar-top-group {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
     }
 
     .sidebar-brand-box {
@@ -244,6 +273,7 @@
     /* Nav Items */
     .sidebar-nav-list {
       flex: 1;
+      min-height: 0;
       padding: 10px 0;
       display: flex;
       flex-direction: column;
@@ -263,7 +293,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
+      padding: 8px 12px;
       border-radius: 8px;
       border: 1px solid transparent;
       background: transparent;
@@ -279,9 +309,10 @@
       color: #f8fafc;
     }
     .nav-tab-btn.active {
-      background: var(--bg-sidebar-active);
-      color: #60a5fa;
-      border-color: rgba(59, 130, 246, 0.35);
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.24) 0%, rgba(37, 99, 235, 0.08) 100%);
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.45);
+      box-shadow: 0 0 18px rgba(37, 99, 235, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       font-weight: 700;
     }
     .nav-left-part {
@@ -307,6 +338,8 @@
     .sidebar-user-footer {
       border-top: 1px solid var(--border-sidebar);
       padding-top: 14px;
+      flex-shrink: 0;
+      margin-top: 8px;
     }
     .user-profile-badge {
       display: flex;
@@ -350,11 +383,17 @@
       gap: 5px;
     }
     .status-dot-pulse {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       background: #10b981;
       border-radius: 50%;
       box-shadow: 0 0 8px #10b981;
+      animation: pulseRing 2.2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
 
     /* ==============================================================
@@ -368,11 +407,13 @@
       flex-direction: column;
     }
 
-    /* Top Executive Header Bar */
+    /* Top Executive Header Bar (Glassmorphic) */
     header.admin-top-bar {
       height: var(--header-height);
-      background: #ffffff;
-      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(226, 232, 240, 0.85);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -406,42 +447,69 @@
     .btn-header-action {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
+      justify-content: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 15px;
+      border-radius: 10px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid #cbd5e1;
       background: #ffffff;
-      color: var(--text-main);
-      transition: all 0.15s ease;
+      color: #1e293b;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      transition: all 0.16s ease;
       text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .btn-header-action:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
+      background: #f8fafc;
+      border-color: #94a3b8;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.07);
+    }
+    .btn-header-action:active {
+      transform: translateY(0);
     }
     .btn-header-action.primary {
-      background: var(--brand-navy);
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      border-color: var(--brand-navy);
+      border-color: #0f172a;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
     }
     .btn-header-action.primary:hover {
-      background: #1a365d;
+      background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+      border-color: #1e293b;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.28);
     }
     .btn-header-action.accent {
-      background: var(--brand-blue);
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
       color: #ffffff;
-      border-color: var(--brand-blue);
+      border-color: #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
     }
     .btn-header-action.accent:hover {
-      background: var(--brand-blue-dark);
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+      border-color: #1d4ed8;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.36);
+    }
+    .btn-header-action.purple {
+      background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+      color: #ffffff;
+      border-color: #7c3aed;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.28);
+    }
+    .btn-header-action.purple:hover {
+      background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%);
+      border-color: #6d28d9;
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.36);
     }
 
     /* Content Views Area */
     .admin-content-area {
-      padding: 24px 28px 48px;
+      padding: 24px 28px 88px;
       flex: 1;
     }
     .admin-view-tab {
@@ -452,8 +520,12 @@
       display: block;
     }
     @keyframes fadeInTab {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; transform: translateY(8px) scale(0.995); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes kineticStatIn {
+      from { opacity: 0; transform: translateY(6px); letter-spacing: 0.05em; }
+      to { opacity: 1; transform: translateY(0); letter-spacing: -0.02em; }
     }
 
     /* ==============================================================
@@ -508,8 +580,10 @@
       font-size: 32px;
       font-weight: 800;
       font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
       color: var(--brand-navy);
       line-height: 1.1;
+      animation: kineticStatIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .metric-sub-label {
       font-size: 12px;
@@ -534,6 +608,8 @@
       padding: 22px;
       border-left: 5px solid var(--brand-blue);
       box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      display: flex;
+      flex-direction: column;
     }
     .test-quick-card.game-style {
       border-left-color: #8b5cf6;
@@ -542,6 +618,7 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 12px;
       margin-bottom: 8px;
     }
     .test-tag-live {
@@ -549,11 +626,13 @@
       color: #15803d;
       font-size: 11px;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 4px 10px;
       border-radius: 6px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .test-quick-title {
       font-size: 15px;
@@ -568,11 +647,12 @@
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
       color: #334155;
-      margin: 12px 0;
+      margin: auto 0 12px;
       word-break: break-all;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
     }
     .test-quick-btn-row {
       display: flex;
@@ -690,11 +770,13 @@
     .status-badge-pill {
       font-size: 11px;
       font-weight: 700;
-      padding: 3px 8px;
+      padding: 4px 10px;
       border-radius: 12px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .status-badge-pill.verified {
       background: var(--color-emerald-bg);
@@ -729,21 +811,79 @@
     .btn-action-audit {
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      padding: 5px 10px;
-      border-radius: 6px;
+      padding: 6px 12px;
+      min-height: 32px;
+      border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
+      gap: 5px;
       color: var(--text-main);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
     .btn-action-audit:hover {
-      background: #f1f5f9;
+      background: #f8fafc;
       border-color: var(--brand-blue);
       color: var(--brand-blue);
+      transform: translateY(-1px);
+    }
+    .btn-icon-action {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .btn-icon-action:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+      transform: translateY(-1px);
+      box-shadow: 0 3px 6px rgba(15, 23, 42, 0.08);
+    }
+    .btn-icon-action.info {
+      color: #2563eb;
+      border-color: #dbeafe;
+      background: #eff6ff;
+    }
+    .btn-icon-action.info:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .btn-icon-action.warning {
+      color: #b45309;
+      border-color: #fef3c7;
+      background: #fffbeb;
+    }
+    .btn-icon-action.warning:hover {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .btn-icon-action.danger {
+      color: #dc2626;
+      border-color: #fee2e2;
+      background: #fef2f2;
+    }
+    .btn-icon-action.danger:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #b91c1c;
     }
 
     /* Form & Settings Cards */
@@ -941,6 +1081,16 @@
        SECURITY PIN OVERLAY (Unlocks Console)
        ============================================================== -->
   <div class="admin-auth-overlay" id="adminAuthOverlay">
+    <svg class="admin-auth-topo" viewBox="0 0 1200 800" fill="none" stroke="#60a5fa" stroke-width="1.2" preserveAspectRatio="none">
+      <path d="M-50 120 Q 250 40, 580 140 T 1250 90" />
+      <path d="M-50 200 Q 280 110, 610 210 T 1250 170" />
+      <path d="M-50 290 Q 310 190, 640 295 T 1250 250" />
+      <path d="M-50 380 Q 340 270, 670 385 T 1250 340" />
+      <path d="M-50 470 Q 370 360, 700 475 T 1250 430" />
+      <path d="M-50 560 Q 400 450, 730 565 T 1250 520" />
+      <path d="M-50 650 Q 430 540, 760 655 T 1250 610" />
+      <path d="M-50 740 Q 460 630, 790 745 T 1250 700" />
+    </svg>
     <div class="admin-pin-card">
       <img src="assets/images/logo.png" alt="AVNIET Crest">
       <h3 style="margin: 0; color: #0f2b5c; font-size: 20px; font-weight: 800;">AVNIET Examination Branch</h3>
@@ -960,7 +1110,7 @@
        LEFT SIDEBAR (Modern SaaS Layout)
        ============================================================== -->
   <aside class="admin-sidebar">
-    <div>
+    <div class="sidebar-top-group">
       <!-- Brand Header -->
       <div class="sidebar-brand-box" onclick="switchAdminTab('dashboard')">
         <img src="assets/images/logo.png" alt="AVNIET Crest" class="sidebar-brand-img">
@@ -1641,7 +1791,8 @@
                 <option value="DRAFT">Draft</option>
               </select>
               <button class="btn-header-action accent" onclick="openAiExamCreator()">
-                <span>➕ Create Exam</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Create Exam</span>
               </button>
             </div>
           </div>
@@ -1758,17 +1909,17 @@
           <div class="metrics-summary-grid">
             <div class="metric-card" style="border-left: 4px solid var(--color-rose);">
               <span class="metric-title">Disqualified Candidates</span>
-              <div class="metric-val" style="color: var(--color-rose);" id="proctorDisqCount">2</div>
+              <div class="metric-val" style="color: var(--color-rose);" id="proctorDisqCount">0</div>
               <div class="metric-sub-label">Terminated on 3rd tab switch</div>
             </div>
             <div class="metric-card" style="border-left: 4px solid var(--color-amber);">
               <span class="metric-title">Suspicious Warnings</span>
-              <div class="metric-val" style="color: var(--color-amber);" id="proctorSuspCount">1</div>
+              <div class="metric-val" style="color: var(--color-amber);" id="proctorSuspCount">0</div>
               <div class="metric-sub-label">1-2 tab switches logged</div>
             </div>
             <div class="metric-card" style="border-left: 4px solid var(--color-emerald);">
               <span class="metric-title">100% Verified Clean</span>
-              <div class="metric-val" style="color: var(--color-emerald);" id="proctorCleanCount">25</div>
+              <div class="metric-val" style="color: var(--color-emerald);" id="proctorCleanCount">0</div>
               <div class="metric-sub-label">Zero focus anomalies recorded</div>
             </div>
           </div>
@@ -1817,7 +1968,7 @@
 
           <!-- TOP 5 ANNOUNCEMENT CARD -->
           <div style="background: #ffffff; border: 2px solid #eab308; border-radius: 14px; padding: 22px; margin-bottom: 24px; box-shadow: 0 4px 14px rgba(234, 179, 8, 0.1);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 24px;">🏆</span>
                 <div>
@@ -1825,12 +1976,13 @@
                   <span style="font-size: 12px; color: var(--text-muted);">Audited scores, tie-breakers applied, malpractice excluded</span>
                 </div>
               </div>
-              <div style="display: flex; gap: 10px;">
-                <select id="announcementExamSelect" class="filter-input-clean" onchange="previewTop5Announcement()">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <select id="announcementExamSelect" class="filter-input-clean" style="max-width: 280px;" onchange="previewTop5Announcement()">
                   <!-- Populated with exams -->
                 </select>
                 <button class="btn-header-action primary" onclick="copyTop5AnnouncementMessage()">
-                  <span>📋 Copy Top 5 Announcement</span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span>Copy Top 5 Announcement</span>
                 </button>
               </div>
             </div>
@@ -1846,7 +1998,10 @@
             <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <strong style="color: var(--brand-navy);">Aptitude & Placement Assessment Announcement</strong>
-                <button class="btn-header-action primary" onclick="copyWhatsAppMessage('exam')">📋 Copy Message</button>
+                <button class="btn-header-action primary" onclick="copyWhatsAppMessage('exam')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span>Copy Message</span>
+                </button>
               </div>
               <div style="background: #e7fedb; border: 1px solid #c7f1b7; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap;" id="waPreviewExam">
 🏛️ *AVN INSTITUTE OF ENGINEERING & TECHNOLOGY*
@@ -1869,7 +2024,10 @@ Your Placement Readiness Aptitude Assessment is now LIVE.
             <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <strong style="color: var(--brand-navy);">Cognitive Deductive Logic Game Announcement</strong>
-                <button class="btn-header-action primary" style="background: #7c3aed;" onclick="copyWhatsAppMessage('game')">📋 Copy Message</button>
+                <button class="btn-header-action purple" onclick="copyWhatsAppMessage('game')">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span>Copy Message</span>
+                </button>
               </div>
               <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap;" id="waPreviewGame">
 🏛️ *AVN INSTITUTE OF ENGINEERING & TECHNOLOGY*
@@ -1904,7 +2062,8 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
               <p>Complete record of scores, positive marks, negative deductions, and timestamps</p>
             </div>
             <button class="btn-header-action primary" onclick="exportSubmissionsCSV()">
-              <span>📥 Download Complete Excel / CSV Sheet</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Download Complete Excel / CSV Sheet</span>
             </button>
           </div>
 
@@ -1943,10 +2102,12 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
             </div>
             <div class="filters-cluster">
               <button class="btn-header-action" onclick="openBulkImportModal()">
-                <span>📥 Bulk Import Hall Tickets</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Bulk Import Hall Tickets</span>
               </button>
               <button class="btn-header-action primary" onclick="openAddStudentModal()">
-                <span>➕ Add Student</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Enroll Student</span>
               </button>
             </div>
           </div>
@@ -2312,7 +2473,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
               <div class="test-quick-title">${icon} ${escapeHtml(exam.title)}</div>
               <span class="test-tag-live" style="${badgeStyle}">${tagText}</span>
             </div>
-            <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
+            <p style="font-size: 13px; color: var(--text-muted); margin: 0 0 14px;">
               ${escapeHtml(desc)}
             </p>
             <div class="test-link-preview-box">
@@ -2320,8 +2481,14 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
               <button class="btn-action-audit" onclick="copyExamLink('${exam.id}')">Copy</button>
             </div>
             <div class="test-quick-btn-row">
-              <button class="btn-header-action" onclick="copyExamLink('${exam.id}')">📋 Copy Student Link</button>
-              <button class="btn-header-action primary" style="${isGame ? 'background: #7c3aed;' : ''}" onclick="sendExamToWhatsApp('${exam.id}')">💬 Copy WhatsApp Message</button>
+              <button class="btn-header-action" onclick="copyExamLink('${exam.id}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Copy Student Link</span>
+              </button>
+              <button class="btn-header-action ${isGame ? 'purple' : 'primary'}" onclick="sendExamToWhatsApp('${exam.id}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                <span>Copy WhatsApp Message</span>
+              </button>
             </div>
           </div>
         `;
@@ -2422,6 +2589,17 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const tbody = document.getElementById('proctorAuditTableBody');
       if (!tbody) return;
       tbody.innerHTML = '';
+
+      const disqCount = candidateData.filter(c => (c.status || '').includes('DISQUALIFIED')).length;
+      const suspCount = candidateData.filter(c => !(c.status || '').includes('DISQUALIFIED') && (c.tabs > 0 || (c.status || '').includes('SUSPICIOUS'))).length;
+      const cleanCount = candidateData.filter(c => !(c.status || '').includes('DISQUALIFIED') && !(c.status || '').includes('SUSPICIOUS') && (!c.tabs || c.tabs === 0)).length;
+
+      const elDisq = document.getElementById('proctorDisqCount');
+      const elSusp = document.getElementById('proctorSuspCount');
+      const elClean = document.getElementById('proctorCleanCount');
+      if (elDisq) elDisq.innerText = disqCount;
+      if (elSusp) elSusp.innerText = suspCount;
+      if (elClean) elClean.innerText = cleanCount;
 
       const flagged = candidateData.filter(c => c.tabs > 0 || (c.status && c.status !== 'VERIFIED'));
       if (flagged.length === 0) {
@@ -2565,9 +2743,10 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
         const examUrl = ExamRegistry.getStudentExamUrl(exam.id);
 
+        const qCount = Number(exam.questionCount || 0);
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--brand-navy);">${exam.id}</td>
+          <td style="font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--brand-navy); white-space: nowrap;">${exam.id}</td>
           <td>
             <div style="display: flex; flex-direction: column;">
               <strong style="color: var(--brand-navy); font-size: 14px;">${exam.title}</strong>
@@ -2575,18 +2754,30 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
             </div>
           </td>
           <td><span class="status-badge-pill" style="background:#f1f5f9; color:#334155;">${exam.type.toUpperCase()}</span></td>
-          <td style="font-weight: 700;">${exam.questionCount} Qs</td>
-          <td>${exam.durationMinutes} Mins</td>
+          <td style="font-weight: 700; white-space: nowrap;">${qCount} ${qCount === 1 ? 'Q' : 'Qs'}</td>
+          <td style="white-space: nowrap;">${exam.durationMinutes} Mins</td>
           <td>${exam.targetBatches ? exam.targetBatches.join(', ') : 'All'}</td>
           <td><span class="status-badge-pill ${statusCls}">● ${exam.status}</span></td>
           <td style="font-weight: 800; font-family: 'JetBrains Mono', monospace;">${exam.status === 'LIVE' ? candidateData.length : 0}</td>
           <td>
-            <div style="display: flex; gap: 6px;">
-              <button onclick="previewExamFromManagement('${exam.id}')" class="btn-action-audit" title="Preview Student Console">👁️</button>
-              <button onclick="copyExamLink('${exam.id}')" class="btn-action-audit" title="Copy Unique Link">📋</button>
-              <button onclick="sendExamToWhatsApp('${exam.id}')" class="btn-action-audit" style="color: #2563eb;" title="WhatsApp Broadcast">📲</button>
-              <button onclick="toggleExamStatus('${exam.id}')" class="btn-action-audit" style="color: #ca8a04;" title="Toggle Pause/Live">${exam.status === 'LIVE' ? '⏸️' : '▶️'}</button>
-              <button onclick="confirmDeleteExam('${exam.id}', '${escapeHtml(exam.title)}')" class="btn-action-audit" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3);" title="Delete Exam Permanently">🗑️</button>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <button onclick="previewExamFromManagement('${exam.id}')" class="btn-icon-action" title="Preview Student Console">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              </button>
+              <button onclick="copyExamLink('${exam.id}')" class="btn-icon-action" title="Copy Unique Link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              </button>
+              <button onclick="sendExamToWhatsApp('${exam.id}')" class="btn-icon-action info" title="WhatsApp Broadcast">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+              </button>
+              <button onclick="toggleExamStatus('${exam.id}')" class="btn-icon-action warning" title="Toggle Pause/Live">
+                ${exam.status === 'LIVE'
+                  ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>'
+                  : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>'}
+              </button>
+              <button onclick="confirmDeleteExam('${exam.id}', '${escapeHtml(exam.title)}')" class="btn-icon-action danger" title="Delete Exam Permanently">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              </button>
             </div>
           </td>
         `;

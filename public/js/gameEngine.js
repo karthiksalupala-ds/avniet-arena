@@ -80,6 +80,9 @@
       this.gameId = 'latin_square';
       this.mode = 'adaptive';
       this.currentDifficulty = 'Easy';
+      this.currentLevel = 1;
+      this.peakLevel = 1;
+      this.solvedCount = 0;
       this.score = 0;
       this.accuracyPct = 0;
       this.questionsAnswered = 0;
@@ -92,6 +95,7 @@
       this.currentQuestion = null;
       this.lastFeedback = null;
       this.onStateChangeCallbacks = [];
+      this.onFeedbackCallback = null;
       this.onFinishCallback = null;
       this._visibilityHandler = null;
     }
@@ -136,10 +140,13 @@
       this.gameId = s.gameId;
       this.mode = s.mode;
       this.currentDifficulty = s.currentDifficulty;
+      this.currentLevel = s.currentLevel || 1;
+      this.peakLevel = s.peakLevel || 1;
       this.initialDuration = s.durationSeconds;
       this.remainingSeconds = s.remainingSeconds;
       this.maxQuestions = s.maxQuestions;
       this.questionsAnswered = s.questionsAnswered || 0;
+      this.solvedCount = s.scoreSummary ? (s.scoreSummary.rawCorrect || 0) : 0;
       this.score = s.scoreSummary ? s.scoreSummary.totalScore : 0;
       this.accuracyPct = s.scoreSummary ? s.scoreSummary.accuracyPct : 0;
       this.currentQuestion = s.currentQuestion;
@@ -190,6 +197,9 @@
 
     async submitChoice(choiceKey) {
       if (!this.isRunning || !this.currentQuestion || !this.sessionId || this.isSubmitting) return;
+      const now = Date.now();
+      if (this._lastSubmitAt && (now - this._lastSubmitAt) < 400) return;
+      this._lastSubmitAt = now;
       this.isSubmitting = true;
 
       try {
@@ -213,9 +223,19 @@
           this.audio.playWrong();
         }
 
+        if (typeof this.onFeedbackCallback === 'function') {
+          try {
+            this.onFeedbackCallback({ choiceKey, isCorrect: data.isCorrect });
+          } catch (e) {}
+          await new Promise(r => setTimeout(r, 320));
+        }
+
         this.score = data.totalScore;
         this.accuracyPct = data.accuracyPct;
         this.currentDifficulty = data.currentDifficulty;
+        this.currentLevel = data.currentLevel || this.currentLevel;
+        this.peakLevel = data.peakLevel || this.peakLevel;
+        this.solvedCount = typeof data.solvedCount === 'number' ? data.solvedCount : this.solvedCount;
         this.questionsAnswered = data.questionsAnswered;
         this.remainingSeconds = data.remainingSeconds;
         this.currentQuestion = data.nextQuestion;
@@ -261,6 +281,10 @@
       if (typeof cb === 'function') this.onStateChangeCallbacks.push(cb);
     }
 
+    onAnswerFeedback(cb) {
+      this.onFeedbackCallback = cb;
+    }
+
     onFinish(cb) {
       this.onFinishCallback = cb;
     }
@@ -271,6 +295,9 @@
         gameId: this.gameId,
         mode: this.mode,
         currentDifficulty: this.currentDifficulty,
+        currentLevel: this.currentLevel,
+        peakLevel: this.peakLevel,
+        solvedCount: this.solvedCount,
         score: this.score,
         accuracyPct: this.accuracyPct,
         questionsAnswered: this.questionsAnswered,

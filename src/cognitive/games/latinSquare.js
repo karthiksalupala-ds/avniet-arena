@@ -10,16 +10,27 @@ const GLYPHS = {
   diamond: { key: 'diamond', label: 'Diamond', color: '#0284c7' },
   triangle: { key: 'triangle', label: 'Triangle', color: '#ca8a04' },
   square: { key: 'square', label: 'Square', color: '#db2777' },
-  star: { key: 'star', label: 'Star', color: '#7c3aed' }
+  star: { key: 'star', label: 'Star', color: '#7c3aed' },
+  hex: { key: 'hex', label: 'Hexagon', color: '#0ea5e9' }
 };
 
-const GLYPH_KEYS = ['circle', 'diamond', 'triangle', 'square', 'star'];
+const GLYPH_KEYS = ['circle', 'diamond', 'triangle', 'square', 'star', 'hex'];
 
 const DIFFICULTY_SPEC = {
-  Easy: { gridSize: 3, missingCells: 1 },
-  Medium: { gridSize: 4, missingCells: 3 },
-  Hard: { gridSize: 5, missingCells: 5 }
+  Easy: { gridSize: 3, missingCells: 5, parTimeMs: 6000 },
+  Medium: { gridSize: 4, missingCells: 10, parTimeMs: 10000 },
+  Hard: { gridSize: 5, missingCells: 16, parTimeMs: 16000 }
 };
+
+function getSpecForQuestion(difficulty, level) {
+  if (typeof level === 'number' && level >= 1) {
+    if (level <= 2) return { gridSize: 3, missingCells: 5, parTimeMs: 6000 };
+    if (level <= 5) return { gridSize: 4, missingCells: 10, parTimeMs: 10000 };
+    if (level <= 8) return { gridSize: 5, missingCells: 16, parTimeMs: 16000 };
+    return { gridSize: 6, missingCells: 24, parTimeMs: 25000 };
+  }
+  return DIFFICULTY_SPEC[difficulty] || DIFFICULTY_SPEC.Easy;
+}
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -126,7 +137,7 @@ const LatinSquareGame = {
   scoringConfig: {
     basePoints: 10,
     difficultyMultipliers: { Easy: 1.0, Medium: 1.5, Hard: 2.0 },
-    wrongPenalty: 0
+    wrongPenalty: 5
   },
   timeConfig: {
     defaultDurationSeconds: 90,
@@ -141,12 +152,13 @@ const LatinSquareGame = {
   analyticsMetrics: ['accuracy', 'avgResponseTimeMs', 'highestDifficultyAchieved', 'gridSizeSolved'],
   description: 'Deduce the missing symbol in a Sudoku-style Latin square matrix with unique-solution verification.',
 
-  generateQuestion(difficulty = 'Easy') {
-    const spec = DIFFICULTY_SPEC[difficulty] || DIFFICULTY_SPEC.Easy;
+  generateQuestion(difficulty = 'Easy', context = {}) {
+    const level = (context && typeof context.level === 'number') ? context.level : null;
+    const spec = getSpecForQuestion(difficulty, level);
     const size = spec.gridSize;
     const activeKeys = GLYPH_KEYS.slice(0, size);
 
-    for (let retry = 0; retry < 30; retry++) {
+    for (let retry = 0; retry < 40; retry++) {
       const complete = generateCompleteLatinSquare(size);
       const puzzleGrid = complete.map(r => [...r]);
 
@@ -183,6 +195,8 @@ const LatinSquareGame = {
             questionId: `ls_${crypto.randomBytes(5).toString('hex')}`,
             gameId: 'latin_square',
             difficulty,
+            level: level || (difficulty === 'Hard' ? 6 : (difficulty === 'Medium' ? 3 : 1)),
+            parTimeMs: spec.parTimeMs,
             gridSize: size,
             missingCellsCount: removed,
             grid: puzzleGrid,
@@ -200,11 +214,11 @@ const LatinSquareGame = {
 
   validateQuestion(question) {
     const errors = [];
-    const spec = DIFFICULTY_SPEC[question.difficulty];
-    if (!spec) {
+    if (!DIFFICULTY_SPEC[question.difficulty]) {
       errors.push(`Unsupported difficulty '${question.difficulty}'`);
       return { valid: false, errors };
     }
+    const spec = getSpecForQuestion(question.difficulty, question.level);
 
     const size = spec.gridSize;
     if (!Array.isArray(question.grid) || question.grid.length !== size) {
@@ -270,6 +284,32 @@ const LatinSquareGame = {
 
   validateAnswer(question, candidateAnswer) {
     return String(candidateAnswer) === String(question.solution);
+  },
+
+  /**
+   * Classify why a wrong answer occurred:
+   * - 'row_collision': selected symbol already appears in the target row
+   * - 'col_collision': selected symbol already appears in the target column
+   * - 'logic_chain_fail': symbol not in immediate row/col (missed multi-step deduction)
+   */
+  classifyError(question, candidateAnswer) {
+    const ans = String(candidateAnswer);
+    if (ans === String(question.solution)) return null;
+    if (!question || !Array.isArray(question.grid) || !question.targetPos) return 'logic_chain_fail';
+
+    const { r, c } = question.targetPos;
+    const size = question.grid.length;
+    for (let col = 0; col < size; col++) {
+      if (col !== c && String(question.grid[r][col]) === ans) {
+        return 'row_collision';
+      }
+    }
+    for (let row = 0; row < size; row++) {
+      if (row !== r && String(question.grid[row][c]) === ans) {
+        return 'col_collision';
+      }
+    }
+    return 'logic_chain_fail';
   }
 };
 

@@ -44,27 +44,27 @@
         /* Floating Copilot Launcher Button */
         .copilot-fab-btn {
           position: fixed;
-          bottom: 24px;
-          right: 28px;
+          bottom: 20px;
+          right: 20px;
           z-index: 9999;
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 12px 20px;
+          gap: 8px;
+          padding: 10px 16px;
           border-radius: 30px;
           background: linear-gradient(135deg, #2563eb, #7c3aed);
           color: #ffffff;
           font-family: 'Inter', -apple-system, sans-serif;
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 700;
           border: none;
           cursor: pointer;
-          box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
-          transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35), 0 0 20px rgba(124, 58, 237, 0.35);
+          transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
         .copilot-fab-btn:hover {
-          transform: translateY(-2px) scale(1.02);
-          box-shadow: 0 12px 30px rgba(124, 58, 237, 0.45);
+          transform: translateY(-2px) scale(1.04);
+          box-shadow: 0 12px 30px rgba(124, 58, 237, 0.5), 0 0 28px rgba(59, 130, 246, 0.45);
         }
         .copilot-fab-badge {
           width: 8px;

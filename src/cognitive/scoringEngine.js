@@ -57,7 +57,7 @@ class ScoringEngine {
     return engine;
   }
 
-  recordAttempt({ difficulty = 'Easy', isCorrect, responseTimeMs = 0 }) {
+  recordAttempt({ difficulty = 'Easy', level = null, parTimeMs = null, isCorrect, responseTimeMs = 0 }) {
     this.totalAttempts += 1;
     this.totalResponseTimeMs += Math.max(0, responseTimeMs || 0);
 
@@ -81,11 +81,22 @@ class ScoringEngine {
       if (this.currentStreak > this.maxStreak) {
         this.maxStreak = this.currentStreak;
       }
-      pointsDelta = Number((this.config.basePoints * multiplier).toFixed(2));
+      if (this.config.useLevelParScoring && typeof level === 'number' && level >= 1) {
+        const parSec = Math.max(1, (parTimeMs || 10000) / 1000);
+        const timeSec = Math.max(0.5, (responseTimeMs || 0) / 1000);
+        const speedFactor = Math.max(0.5, 2.0 - (timeSec / parSec));
+        pointsDelta = Number((level * level * speedFactor).toFixed(2));
+      } else {
+        pointsDelta = Number((this.config.basePoints * multiplier).toFixed(2));
+      }
     } else {
       this.rawIncorrect += 1;
       this.currentStreak = 0;
-      pointsDelta = this.config.wrongPenalty ? -Math.abs(this.config.wrongPenalty) : 0;
+      if (this.config.useLevelParScoring && typeof level === 'number' && level >= 1) {
+        pointsDelta = -Number((0.5 * level * level).toFixed(2));
+      } else {
+        pointsDelta = this.config.wrongPenalty ? -Math.abs(this.config.wrongPenalty) : 0;
+      }
     }
 
     this.totalScore = Math.max(0, Number((this.totalScore + pointsDelta).toFixed(2)));

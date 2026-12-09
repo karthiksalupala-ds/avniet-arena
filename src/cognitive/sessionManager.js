@@ -120,6 +120,8 @@ class GameSessionManager {
           gameId: activeSession.gameId,
           mode: activeSession.adaptiveState.policy.mode,
           currentDifficulty: activeSession.adaptiveState.currentDifficulty,
+          currentLevel: activeSession.adaptiveState.currentLevel || 1,
+          peakLevel: activeSession.adaptiveState.peakLevel || 1,
           durationSeconds: activeSession.durationSeconds,
           remainingSeconds,
           maxQuestions: activeSession.maxQuestions,
@@ -144,25 +146,30 @@ class GameSessionManager {
     const durationSeconds = gameConfig.durationSeconds || ((exam && exam.durationMinutes) ? exam.durationMinutes * 60 : gameModule.timeConfig.defaultDurationSeconds);
     const maxQuestions = gameConfig.maxQuestions || 25;
 
+    const useNumericLevels = gameId === 'latin_square';
+    const defaultStartLevel = startingDifficulty === 'Hard' ? 6 : (startingDifficulty === 'Medium' ? 3 : 1);
     const adaptiveEngine = new AdaptiveDifficultyEngine({
       mode,
       startingDifficulty,
       minDifficulty: gameConfig.minDifficulty || 'Easy',
       maxDifficulty: gameConfig.maxDifficulty || 'Hard',
       consecutiveCorrectThreshold: gameConfig.consecutiveCorrectThreshold || 2,
-      consecutiveWrongThreshold: gameConfig.consecutiveWrongThreshold || 2
+      consecutiveWrongThreshold: gameConfig.consecutiveWrongThreshold || 2,
+      useNumericLevels,
+      startingLevel: gameConfig.startingLevel || defaultStartLevel
     });
 
     const scoringEngine = new ScoringEngine({
       ...gameModule.scoringConfig,
-      ...(gameConfig.scoringConfig || {})
+      ...(gameConfig.scoringConfig || {}),
+      useLevelParScoring: useNumericLevels
     });
 
     const seenFingerprints = new Set();
     const firstQuestion = QuestionValidator.generateVerified(
       gameModule,
       adaptiveEngine.currentDifficulty,
-      { seenFingerprints }
+      { seenFingerprints, level: adaptiveEngine.currentLevel }
     );
 
     const sessionId = `GS-${crypto.randomBytes(6).toString('hex')}`;
@@ -198,6 +205,8 @@ class GameSessionManager {
         gameId,
         mode,
         currentDifficulty: adaptiveEngine.currentDifficulty,
+        currentLevel: adaptiveEngine.currentLevel,
+        peakLevel: adaptiveEngine.peakLevel,
         durationSeconds,
         remainingSeconds: durationSeconds,
         maxQuestions,
@@ -245,9 +254,15 @@ class GameSessionManager {
     const nowMs = Date.now();
     const responseTimeMs = Math.max(0, nowMs - (session.questionIssuedAt || nowMs));
     const isCorrect = gameModule.validateAnswer(session.currentQuestion, answer);
+    const errorType = !isCorrect && typeof gameModule.classifyError === 'function'
+      ? gameModule.classifyError(session.currentQuestion, answer)
+      : null;
 
+    const qLevel = session.currentQuestion.level || adaptiveEngine.currentLevel || 1;
     const scoreResult = scoringEngine.recordAttempt({
       difficulty: session.currentQuestion.difficulty,
+      level: qLevel,
+      parTimeMs: session.currentQuestion.parTimeMs,
       isCorrect,
       responseTimeMs
     });
@@ -259,8 +274,12 @@ class GameSessionManager {
       questionId: session.currentQuestion.questionId,
       gameId: session.gameId,
       difficulty: session.currentQuestion.difficulty,
+      level: qLevel,
+      gridSize: session.currentQuestion.gridSize || null,
+      parTimeMs: session.currentQuestion.parTimeMs || null,
       answer: String(answer),
       isCorrect,
+      errorType,
       responseTimeMs,
       pointsDelta: scoreResult.pointsDelta,
       difficultyTransition: transition.transitioned ? `${transition.previousDifficulty} -> ${transition.nextDifficulty}` : null,
@@ -280,7 +299,7 @@ class GameSessionManager {
       nextQuestion = QuestionValidator.generateVerified(
         gameModule,
         adaptiveEngine.currentDifficulty,
-        { seenFingerprints: seen }
+        { seenFingerprints: seen, level: adaptiveEngine.currentLevel }
       );
       session.seenFingerprints = Array.from(seen);
       session.currentQuestion = nextQuestion;
@@ -297,6 +316,10 @@ class GameSessionManager {
       totalScore: scoreResult.totalScore,
       accuracyPct: scoreResult.accuracyPct,
       currentDifficulty: adaptiveEngine.currentDifficulty,
+      currentLevel: adaptiveEngine.currentLevel,
+      peakLevel: adaptiveEngine.peakLevel,
+      solvedCount: scoringEngine.rawCorrect,
+      errorType,
       transitioned: transition.transitioned,
       transitionReason: transition.reason,
       abilityEstimate: transition.abilityEstimate,
@@ -377,6 +400,32 @@ class GameSessionManager {
       };
     }
 
+    const errorBreakdown = { row_collision: 0, col_collision: 0, logic_chain_fail: 0 };
+    const wrongTimes = [];
+    const correctTimes = [];
+    for (const att of (session.attempts || [])) {
+      if (att.isCorrect) {
+        correctTimes.push(att.responseTimeMs || 0);
+      } else {
+        wrongTimes.push(att.responseTimeMs || 0);
+        if (att.errorType && Object.prototype.hasOwnProperty.call(errorBreakdown, att.errorType)) {
+          errorBreakdown[att.errorType] += 1;
+        }
+      }
+    }
+    const avgCorrectMs = correctTimes.length ? Math.round(correctTimes.reduce((a, b) => a + b, 0) / correctTimes.length) : 0;
+    const avgWrongMs = wrongTimes.length ? Math.round(wrongTimes.reduce((a, b) => a + b, 0) / wrongTimes.length) : 0;
+    const peakLevel = adaptive.peakLevel || 1;
+    const coachFeedback = this.buildCoachFeedback({
+      peakLevel,
+      accuracyPct: summary.accuracyPct,
+      rawCorrect: summary.rawCorrect,
+      totalAttempts: summary.totalAttempts,
+      errorBreakdown,
+      avgCorrectMs,
+      avgWrongMs
+    });
+
     const resultRecord = {
       sessionId: session.sessionId,
       roll: session.roll,
@@ -395,6 +444,12 @@ class GameSessionManager {
       accuracy: `${summary.accuracyPct}%`,
       accuracyPct: summary.accuracyPct,
       avgResponseTimeMs: summary.avgResponseTimeMs,
+      avgCorrectMs,
+      avgWrongMs,
+      peakLevel,
+      finalLevel: adaptive.currentLevel || 1,
+      errorBreakdown,
+      coachFeedback,
       highestDifficultyAchieved: adaptive.highestDifficultyAchieved,
       abilityEstimate: adaptive.abilityEstimate,
       difficultyTransitions: adaptive.transitions,
@@ -419,6 +474,31 @@ class GameSessionManager {
     }
 
     return { duplicate: false, result: resultRecord };
+  }
+
+  static buildCoachFeedback({ peakLevel, accuracyPct, rawCorrect, totalAttempts, errorBreakdown, avgCorrectMs, avgWrongMs }) {
+    if (totalAttempts === 0) {
+      return 'No puzzles were attempted in this session. Try solving carefully at Level 1 to build your baseline.';
+    }
+    const tips = [];
+    if (errorBreakdown.row_collision >= 2 && avgWrongMs > 0 && avgWrongMs < 3000) {
+      tips.push(`You had ${errorBreakdown.row_collision} fast row collisions (${(avgWrongMs / 1000).toFixed(1)}s avg) — slow down and scan the full horizontal row before clicking.`);
+    } else if (errorBreakdown.col_collision >= 2) {
+      tips.push(`You had ${errorBreakdown.col_collision} column collisions — double-check the vertical column of [ ? ] before selecting.`);
+    } else if (errorBreakdown.logic_chain_fail >= 2) {
+      tips.push(`You had ${errorBreakdown.logic_chain_fail} multi-step logic misses — try solving an adjacent empty cell first on 4×4+ grids.`);
+    }
+
+    if (accuracyPct >= 85 && peakLevel >= 6) {
+      tips.unshift(`Strong deductive accuracy (${accuracyPct}%) reaching Level ${peakLevel}!`);
+    } else if (accuracyPct >= 75) {
+      tips.unshift(`Solid ${accuracyPct}% accuracy across ${rawCorrect} solved puzzles (Peak Level ${peakLevel}).`);
+    } else if (avgWrongMs > 0 && avgCorrectMs > 0 && avgWrongMs < avgCorrectMs * 0.6) {
+      tips.unshift(`Wrong clicks averaged ${(avgWrongMs / 1000).toFixed(1)}s vs ${(avgCorrectMs / 1000).toFixed(1)}s on correct solves — avoid rushing guesses.`);
+    } else {
+      tips.unshift(`Solved ${rawCorrect} of ${totalAttempts} puzzles (Peak Level ${peakLevel}, ${accuracyPct}% accuracy).`);
+    }
+    return tips.join(' ');
   }
 
   static getCandidateAnalytics(roll) {

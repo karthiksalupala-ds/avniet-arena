@@ -12,7 +12,9 @@ const DEFAULT_ADAPTIVE_POLICY = {
   minDifficulty: 'Easy',
   maxDifficulty: 'Hard',
   consecutiveCorrectThreshold: 2,
-  consecutiveWrongThreshold: 2
+  consecutiveWrongThreshold: 2,
+  useNumericLevels: false,
+  startingLevel: 1
 };
 
 class AdaptiveDifficultyEngine {
@@ -33,6 +35,8 @@ class AdaptiveDifficultyEngine {
 
     this.currentDifficulty = DIFFICULTIES[startIdx];
     this.highestDifficultyAchieved = this.currentDifficulty;
+    this.currentLevel = this.policy.startingLevel || 1;
+    this.peakLevel = this.currentLevel;
     this.consecutiveCorrect = 0;
     this.consecutiveWrong = 0;
     this.responseTimesMs = [];
@@ -45,6 +49,8 @@ class AdaptiveDifficultyEngine {
     const engine = new AdaptiveDifficultyEngine(state.policy || {});
     engine.currentDifficulty = state.currentDifficulty || engine.currentDifficulty;
     engine.highestDifficultyAchieved = state.highestDifficultyAchieved || engine.currentDifficulty;
+    engine.currentLevel = typeof state.currentLevel === 'number' ? state.currentLevel : 1;
+    engine.peakLevel = typeof state.peakLevel === 'number' ? state.peakLevel : engine.currentLevel;
     engine.consecutiveCorrect = state.consecutiveCorrect || 0;
     engine.consecutiveWrong = state.consecutiveWrong || 0;
     engine.responseTimesMs = Array.isArray(state.responseTimesMs) ? [...state.responseTimesMs] : [];
@@ -58,6 +64,8 @@ class AdaptiveDifficultyEngine {
       policy: { ...this.policy },
       currentDifficulty: this.currentDifficulty,
       highestDifficultyAchieved: this.highestDifficultyAchieved,
+      currentLevel: this.currentLevel,
+      peakLevel: this.peakLevel,
       consecutiveCorrect: this.consecutiveCorrect,
       consecutiveWrong: this.consecutiveWrong,
       responseTimesMs: [...this.responseTimesMs],
@@ -89,16 +97,35 @@ class AdaptiveDifficultyEngine {
       return {
         previousDifficulty: prevDiff,
         nextDifficulty: prevDiff,
+        previousLevel: this.currentLevel,
+        nextLevel: this.currentLevel,
         transitioned: false,
         reason: null,
         abilityEstimate: Number(this.abilityEstimate.toFixed(3))
       };
     }
 
+    const prevLevel = this.currentLevel;
+    if (isCorrect) {
+      this.currentLevel += 1;
+    } else {
+      this.currentLevel = Math.max(1, this.currentLevel - 1);
+    }
+    if (this.currentLevel > this.peakLevel) {
+      this.peakLevel = this.currentLevel;
+    }
+
     let nextIdx = prevIdx;
     let reason = null;
 
-    if (this.consecutiveCorrect >= this.policy.consecutiveCorrectThreshold) {
+    if (this.policy.useNumericLevels) {
+      if (this.currentLevel <= 2) nextIdx = 0;
+      else if (this.currentLevel <= 5) nextIdx = 1;
+      else nextIdx = 2;
+      if (nextIdx !== prevIdx) {
+        reason = `Level ${prevLevel} -> ${this.currentLevel}`;
+      }
+    } else if (this.consecutiveCorrect >= this.policy.consecutiveCorrectThreshold) {
       if (prevIdx < this.maxIdx) {
         nextIdx = prevIdx + 1;
         reason = `${this.consecutiveCorrect} consecutive correct`;
@@ -133,6 +160,8 @@ class AdaptiveDifficultyEngine {
     return {
       previousDifficulty: prevDiff,
       nextDifficulty: nextDiff,
+      previousLevel: prevLevel,
+      nextLevel: this.currentLevel,
       transitioned,
       reason,
       abilityEstimate: Number(this.abilityEstimate.toFixed(3))

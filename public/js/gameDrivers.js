@@ -71,7 +71,7 @@
         rules: [
           'Each row and column must contain each symbol exactly once.',
           'Deduce the missing symbol marked by the [ ? ] target cell.',
-          'Adaptive grid complexity scales from 3x3 to 5x5 matrices.'
+          'Adaptive grid complexity scales from 3×3 up to 6×6 matrices (+1 level on correct, -1 on wrong).'
         ]
       };
     },
@@ -131,7 +131,7 @@
 
     renderPuzzleHtml(puzzle) {
       const size = puzzle.gridSize;
-      const tileSize = size === 5 ? '54px' : (size === 4 ? '64px' : '74px');
+      const tileSize = size >= 6 ? '46px' : (size === 5 ? '54px' : (size === 4 ? '64px' : '74px'));
       let gridHtml = `<div class="puzzle-grid-board" style="display: grid; grid-template-columns: repeat(${size}, 1fr); gap: 6px; margin: 16px auto;">`;
 
       for (let r = 0; r < size; r++) {
@@ -142,7 +142,7 @@
           } else if (val && GLYPHS[val]) {
             gridHtml += `<div class="cell-tile" style="width: ${tileSize}; height: ${tileSize}; border: 1px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #ffffff;">${GLYPHS[val].svg}</div>`;
           } else {
-            gridHtml += `<div class="cell-tile" style="width: ${tileSize}; height: ${tileSize}; border: 1px dashed #e2e8f0; border-radius: 8px; background: #f8fafc;"></div>`;
+            gridHtml += `<div class="cell-tile" style="width: ${tileSize}; height: ${tileSize}; border: 1.5px dashed #cbd5e1; border-radius: 8px; background: #f1f5f9;"></div>`;
           }
         }
       }

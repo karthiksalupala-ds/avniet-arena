@@ -24,3 +24,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.log
+
+HANDOFF.md
+src/data/game_sessions.json
+src/data/candidate_game_results.json

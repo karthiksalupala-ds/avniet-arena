@@ -128,14 +128,16 @@ main.exam-viewport {
    SCREEN 1: CANDIDATE VERIFICATION & INSTRUCTIONS
    ============================================================== */
 .login-card-container {
-  background: var(--bg-card);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-medium);
   border-top: 5px solid var(--primary-navy);
-  border-radius: var(--radius-md);
+  border-radius: 16px;
   padding: 36px 32px;
   max-width: 640px;
   margin: 20px auto 0;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 20px 45px -12px rgba(15, 43, 92, 0.12);
 }
 
 .crest-header-block {
@@ -230,34 +232,41 @@ main.exam-viewport {
 
 .btn-proceed-exam {
   width: 100%;
-  background: var(--primary-navy);
+  background: linear-gradient(135deg, var(--primary-navy) 0%, #1d4ed8 100%);
   color: #ffffff;
   border: none;
-  padding: 14px;
+  padding: 15px;
   font-size: 15px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border-radius: var(--radius-sm);
+  letter-spacing: 0.6px;
+  border-radius: 10px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.15s ease;
+  box-shadow: 0 6px 18px rgba(15, 43, 92, 0.24);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .btn-proceed-exam:hover {
-  background: var(--secondary-navy);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.32);
 }
 
 /* ==============================================================
    SCREEN 2: PURE EXAMINATION CONSOLE (Client Test Screen)
    ============================================================== */
 .exam-candidate-ribbon {
-  background: #ffffff;
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-sm);
+  position: sticky;
+  top: 8px;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  border-radius: 12px;
   padding: 12px 18px;
   margin-bottom: 16px;
   display: flex;
@@ -266,6 +275,7 @@ main.exam-viewport {
   flex-wrap: wrap;
   gap: 12px;
   font-size: 13px;
+  box-shadow: 0 4px 16px rgba(15, 43, 92, 0.06);
 }
 
 .candidate-ribbon-left {
@@ -370,23 +380,25 @@ main.exam-viewport {
 .option-paper-row {
   background: #ffffff;
   border: 1.5px solid var(--border-medium);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px;
+  border-radius: 10px;
+  padding: 13px 16px;
   display: flex;
   align-items: center;
   gap: 14px;
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .option-paper-row:hover {
   background: var(--bg-surface);
   border-color: var(--primary-navy);
+  transform: translateX(3px);
 }
 
 .option-paper-row.selected {
   background: #eff6ff;
   border-color: var(--accent-blue);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
 }
 
 .option-letter-circle {

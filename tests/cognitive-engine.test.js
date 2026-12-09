@@ -205,4 +205,48 @@ test('Server-side validation, session recovery, risk signals & duplicate prevent
   assert.strictEqual(dupStart.duplicate, true);
 });
 
+// 8. Level 9+ 6x6 Latin Square & Error Classification
+test('latin_square generates & validates Level 9 (6x6) puzzles and classifies errors', () => {
+  const ls = registry.get('latin_square');
+  const q6 = QuestionValidator.generateVerified(ls, 'Hard', { level: 9 });
+  assert.strictEqual(q6.gridSize, 6);
+  assert.strictEqual(q6.choices.length, 6);
+  assert.strictEqual(ls.classifyError(q6, q6.solution), null);
+
+  // Pick a symbol present in target row (if any) to verify row_collision
+  const { r, c } = q6.targetPos;
+  const rowSym = q6.grid[r].find((cell, idx) => idx !== c && cell && cell !== '?' && cell !== '');
+  if (rowSym) {
+    assert.strictEqual(ls.classifyError(q6, rowSym), 'row_collision');
+  }
+});
+
+// 9. Numeric Level (+1/-1) Progression & AI Coach Feedback
+test('Numeric level progression (+1/-1 floor 1) and AI coach feedback work end-to-end', () => {
+  const engine = new AdaptiveDifficultyEngine({ mode: 'adaptive', useNumericLevels: true, startingLevel: 1 });
+  engine.recordAttempt(true, 1500);
+  assert.strictEqual(engine.currentLevel, 2);
+  engine.recordAttempt(true, 1500);
+  assert.strictEqual(engine.currentLevel, 3);
+  assert.strictEqual(engine.currentDifficulty, 'Medium');
+  engine.recordAttempt(false, 1500);
+  assert.strictEqual(engine.currentLevel, 2);
+  assert.strictEqual(engine.currentDifficulty, 'Easy');
+  engine.recordAttempt(false, 1500);
+  engine.recordAttempt(false, 1500);
+  assert.strictEqual(engine.currentLevel, 1);
+
+  const feedback = GameSessionManager.buildCoachFeedback({
+    peakLevel: 6,
+    accuracyPct: 88,
+    rawCorrect: 10,
+    totalAttempts: 12,
+    errorBreakdown: { row_collision: 2, col_collision: 0, logic_chain_fail: 0 },
+    avgCorrectMs: 4200,
+    avgWrongMs: 1800
+  });
+  assert.ok(feedback.includes('Level 6'));
+  assert.ok(feedback.includes('row collisions'));
+});
+
 console.log(`\n🎉 Test Summary: ${passed} passed.`);
