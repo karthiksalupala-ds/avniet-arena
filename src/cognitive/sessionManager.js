@@ -34,10 +34,20 @@ function loadJson(file, fallback) {
   return fallback;
 }
 
-function saveJson(file, data) {
-  try {
-    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-  } catch (e) {}
+const pendingWrites = new Map();
+function scheduleJsonSave(file, getData) {
+  if (pendingWrites.has(file)) return;
+  const timer = setTimeout(() => {
+    pendingWrites.delete(file);
+    try {
+      const data = getData();
+      if (data) {
+        fs.promises.writeFile(file, JSON.stringify(data), 'utf8').catch(() => {});
+      }
+    } catch (e) {}
+  }, 200);
+  if (typeof timer.unref === 'function') timer.unref();
+  pendingWrites.set(file, timer);
 }
 
 /**
@@ -58,7 +68,7 @@ class GameSessionManager {
   }
 
   static persistSessions() {
-    if (sessionsCache) saveJson(SESSIONS_FILE, sessionsCache);
+    if (sessionsCache) scheduleJsonSave(SESSIONS_FILE, () => sessionsCache);
   }
 
   static getResultsList() {
@@ -69,7 +79,7 @@ class GameSessionManager {
   }
 
   static persistResults() {
-    if (resultsCache) saveJson(RESULTS_FILE, resultsCache);
+    if (resultsCache) scheduleJsonSave(RESULTS_FILE, () => resultsCache);
   }
 
   /**
