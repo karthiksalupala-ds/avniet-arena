@@ -235,7 +235,7 @@ app.get('/api/ai/brain-status', (req, res) => {
   });
 });
 
-app.post('/api/ai/copilot', async (req, res) => {
+app.post('/api/ai/copilot', requireAdminAuth, async (req, res) => {
   const { message, query: legacyQuery, history = [], apiKey, provider = "auto", keys = {} } = req.body;
   const rawQuery = (message || legacyQuery || "").trim();
 
@@ -546,8 +546,22 @@ app.post('/api/submissions', (req, res) => {
     return res.status(400).json({ error: "Candidate Hall Ticket roll number is required." });
   }
 
+  const normRoll = roll.trim().toUpperCase();
+  const targetExamId = examId || "EXAM-AVN-2026-APT";
+  const existing = Storage.getSubmissions().find(
+    s => (s.examId || "EXAM-AVN-2026-APT") === targetExamId && (s.roll || "").toUpperCase() === normRoll
+  );
+  if (existing) {
+    return res.status(409).json({
+      success: false,
+      duplicate: true,
+      error: `Duplicate submission blocked: ${normRoll} has already submitted ${targetExamId}.`,
+      submissionId: existing.submissionId
+    });
+  }
+
   const record = {
-    roll: roll.trim().toUpperCase(),
+    roll: normRoll,
     branch: branch || "CSE",
     batch: batch || "2028",
     score: typeof score === 'number' ? score : parseFloat(score || 0),
@@ -556,7 +570,7 @@ app.post('/api/submissions', (req, res) => {
     trust: trust || "100%",
     tabs: parseInt(tabs || 0),
     status: status || "VERIFIED",
-    examId: examId || "EXAM-AVN-2026-APT"
+    examId: targetExamId
   };
 
   const saved = Storage.addSubmission(record);

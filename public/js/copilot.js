@@ -464,9 +464,13 @@
       const loadingId = this.appendLoadingIndicator();
 
       try {
+        const adminToken = sessionStorage.getItem('avniet_admin_token') || '';
         const res = await fetch('/api/ai/copilot', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': adminToken
+          },
           body: JSON.stringify({
             message: query,
             history: this.history.slice(-8)

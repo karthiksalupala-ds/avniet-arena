@@ -2431,17 +2431,35 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
   <script src="js/api.js"></script>
   <script src="js/copilot.js"></script>
   <script>
-    const ADMIN_PASS = "admin2026";
+    function getAdminToken() {
+      return sessionStorage.getItem('avniet_admin_token') || '';
+    }
 
-    // Authentication Guard
-    function verifyAdminPin() {
+    // Server-Side Authentication Guard
+    async function verifyAdminPin() {
       const pin = document.getElementById('adminPinInput').value.trim();
-      if (pin === ADMIN_PASS || pin === "avniet2026") {
-        document.getElementById('adminAuthOverlay').style.display = 'none';
-        sessionStorage.setItem('avniet_admin_auth', 'true');
-        loadAllAdminData();
-        showToast("Access Granted: Welcome Controller of Examinations");
-      } else {
+      if (!pin) {
+        document.getElementById('pinErrorMsg').style.display = 'block';
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.token) {
+          sessionStorage.setItem('avniet_admin_token', data.token);
+          sessionStorage.setItem('avniet_admin_auth', 'true');
+          document.getElementById('pinErrorMsg').style.display = 'none';
+          document.getElementById('adminAuthOverlay').style.display = 'none';
+          loadAllAdminData();
+          showToast("Access Granted: Welcome Controller of Examinations");
+        } else {
+          document.getElementById('pinErrorMsg').style.display = 'block';
+        }
+      } catch (e) {
         document.getElementById('pinErrorMsg').style.display = 'block';
       }
     }
@@ -2534,7 +2552,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
     async function loadAllAdminData() {
       // 1. Pull real live submissions from Institutional Backend Server
       try {
-        const res = await fetch('/api/admin/submissions?token=avniet_controller_autonomous_2026');
+        const res = await fetch('/api/admin/submissions', {
+          headers: { 'x-admin-token': getAdminToken() }
+        });
         if (res.ok) {
           const data = await res.json();
           if (data && Array.isArray(data.submissions)) {
@@ -3552,7 +3572,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
 
     async function loadBotAutomationStatus() {
       try {
-        const res = await fetch('/api/admin/whatsapp/status?token=avniet_controller_autonomous_2026');
+        const res = await fetch('/api/admin/whatsapp/status', {
+          headers: { 'x-admin-token': getAdminToken() }
+        });
         const data = await res.json();
         const badge = document.getElementById('botBridgeBadge');
         if (badge) {
@@ -3589,9 +3611,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
         announceTimeIst: document.getElementById('botAutoAnnounceTime')?.value || '20:00'
       };
       try {
-        const res = await fetch('/api/admin/whatsapp/automation?token=avniet_controller_autonomous_2026', {
+        const res = await fetch('/api/admin/whatsapp/automation', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-token': getAdminToken() },
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -3610,9 +3632,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
       const batch = document.getElementById('botDispatchBatchSelect')?.value || 'ALL';
       showToast(`Dispatching '${action}' to WhatsApp Bot...`, '🚀');
       try {
-        const res = await fetch('/api/admin/whatsapp/trigger?token=avniet_controller_autonomous_2026', {
+        const res = await fetch('/api/admin/whatsapp/trigger', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-admin-token': getAdminToken() },
           body: JSON.stringify({ action, examId, batch })
         });
         const data = await res.json();
@@ -3923,7 +3945,9 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
     async function fetchLiveGoogleSheetData() {
       showToast("Syncing telemetry with Institutional Server...", "🔄");
       try {
-        const res = await fetch('/api/admin/submissions?token=avniet_controller_autonomous_2026');
+        const res = await fetch('/api/admin/submissions', {
+          headers: { 'x-admin-token': getAdminToken() }
+        });
         if (res.ok) {
           const d = await res.json();
           if (d && Array.isArray(d.submissions)) {
@@ -4011,7 +4035,7 @@ Your Capgemini Cognitive Deductive Logic Assessment is now LIVE.
     // Auto-detect base URLs on load
     window.addEventListener('DOMContentLoaded', () => {
       renderDashboardActiveExams();
-      if (sessionStorage.getItem('avniet_admin_auth') === 'true') {
+      if (sessionStorage.getItem('avniet_admin_token')) {
         document.getElementById('adminAuthOverlay').style.display = 'none';
         loadAllAdminData();
       }
